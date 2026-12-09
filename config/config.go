@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"github.com/bizshuk/agentsdk/provider/usagemetric"
 	"os"
 	"path/filepath"
 	"strings"
@@ -60,6 +61,8 @@ type RealtimeConfig struct {
 // (the WithDefaultValue layer); API_KEYS has none, so a first run mints one.
 func LoadConfig() (*Config, error) {
 	gosdkconfig.Default(gosdkconfig.WithAppName(APP_NAME), gosdkconfig.WithDefaultValue(string(example.Settings)))
+	// 每次 agentSDK chat 呼叫的 token 與費用都送到 VictoriaMetrics (llm_tokens / llm_cost_usd).
+	usagemetric.Install("proxy", viper.GetString("metric_url"))
 
 	cfg := &Config{}
 	if err := viper.Unmarshal(cfg); err != nil {

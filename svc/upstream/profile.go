@@ -412,7 +412,7 @@ func DefaultCatalog() (*Catalog, error) {
 			),
 			AllowedResponseHeaders: append(slices.Clone(defaultResponseHeaders),
 				sdkgrok.ContextWindowHeader,
-				sdkgrok.MaxCompletionTokensHeader,
+				sdkgrok.MaxOutputTokensHeader,
 				sdkgrok.ModelsETagHeader,
 				sdkgrok.ShouldRetryHeader,
 			),
