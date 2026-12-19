@@ -25,6 +25,7 @@ import (
 	"github.com/bizshuk/proxy/svc/transform"
 	"github.com/bizshuk/proxy/svc/upstream"
 	"github.com/gin-gonic/gin"
+	"github.com/spf13/viper"
 	"go.opentelemetry.io/otel"
 )
 
@@ -60,7 +61,7 @@ func New(cfg *pxconfig.Config) (*Server, error) {
 	}
 	credentials := upstream.NewCredentialResolver(store, func(credential *authmodel.Credential) (authmodel.Authenticator, error) {
 		return provider.For(credential)
-	}, os.LookupEnv, active.Lookup)
+	}, lookupViperEnv, active.Lookup)
 	catalog, err := upstream.DefaultCatalog()
 	if err != nil {
 		return nil, fmt.Errorf("new proxy server catalog: %w", err)
@@ -211,6 +212,13 @@ func (s *Server) Run(ctx context.Context) error {
 	}
 	<-listenErr
 	return nil
+}
+
+func lookupViperEnv(name string) (string, bool) {
+	if !viper.IsSet(name) {
+		return "", false
+	}
+	return viper.GetString(name), true
 }
 
 func newHTTPServer(addr string, handler http.Handler) *http.Server {
