@@ -17,5 +17,5 @@ func TestProxyCommandExposesImageMCPSubcommand(t *testing.T) {
 	assert.Equal(t, "grok-imagine-image-quality", command.Flag("model").DefValue)
 	assert.Nil(t, command.Flag("api-key"))
 	assert.Contains(t, command.Long, "PROXY_IMAGE_API_KEY")
-	assert.Contains(t, command.Long, "AGENTSDK_PROXY_API_KEY")
+	assert.Contains(t, command.Long, "PROXY_API_KEY")
 }

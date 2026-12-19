@@ -7,7 +7,7 @@
 ## 常見業務操作 (Common Operations)
 
 - 開發者啟動 proxy (`pm2 start` 或 `go run ./...`)，把 client 的 `*_BASE_URL` 指到 `http://localhost:8317`
-- 開發者透過 `auth login --provider X` 把多組 OAuth/API-key 憑證寫入 `~/.config/agentSDK/auth/`；proxy 在啟動時自動載入所有家族的憑證並註冊到 dispatcher
+- 開發者透過 `auth login --provider X` 把多組 OAuth/API-key 憑證寫入 `~/.config/proxy/auth/`；proxy 在啟動時自動載入所有家族的憑證並註冊到 dispatcher
 - 開發者在 Claude Code 對話中送出 `claude-3-5-sonnet-20240620` → proxy 解析成 anthropic → 直接代理；改送 `openai/gpt-4o` → proxy 解析成 openai 並轉譯為 Chat Completions → 經 OpenAI 認證送出
 - 開發者要求串流 (`"stream": true`) 時收到 SSE 事件流；要求非串流但上游只支援串流 (例如 Codex OAuth 強制 `stream: true`) 時，proxy 自動 bridge 並回 JSON
 - 開發者在 Codex 或 Claude Code 呼叫 `generate_image`；MCP adapter 要求 Base64 回應、儲存至目前專案並同時回傳圖片內容與路徑
@@ -20,7 +20,7 @@
 flowchart LR
     subgraph upstream [上游 Upstream]
         A1["Claude Code / Codex CLI 等客戶端"]
-        A2["~/.config/agentSDK/auth/* 憑證檔"]
+        A2["~/.config/proxy/auth/* 憑證檔"]
         A3["環境變數 ANTHROPIC_API_KEY / OPENAI_API_KEY / XAI_API_KEY 等"]
         A4["Anthropic / OpenAI / xAI / Google / MiniMax / Codex OAuth / Antigravity / Ollama 上游 API"]
         A5["OTel collector (agentsdk.proxy.transform.* metrics)"]
@@ -108,28 +108,28 @@ stateDiagram-v2
 ## 業務約束 (Constraints)
 
 - 准入/品質門檻：
-    - `API_KEYS` (`.env`) 為空時自動產生一把 `sk-...` (32 bytes hex)，首次啟動即可用 (僅記憶體，不持久化)
-    - 每個 provider 必須有至少一種 auth path (api_key 或 oauth)；缺哪種就在該 family 從 dispatcher 移除
+  - `API_KEYS` (`.env`) 為空時自動產生一把 `sk-...` (32 bytes hex)，首次啟動即可用 (僅記憶體，不持久化)
+  - 每個 provider 必須有至少一種 auth path (api_key 或 oauth)；缺哪種就在該 family 從 dispatcher 移除
 - 去重/冪等規則：
-    - `Router.Resolve` 命中多個 provider 時直接回 `unknown_model` (fail-closed)；避免歧義路由
-    - `Dispatcher.Set` 不允許同 ID 註冊兩次
-    - `transform.Registry.NewRegistry` 必須完整填滿 `model.ALL_FORMATS × ALL_FORMATS` 矩陣，缺一對就 error
+  - `Router.Resolve` 命中多個 provider 時直接回 `unknown_model` (fail-closed)；避免歧義路由
+  - `Dispatcher.Set` 不允許同 ID 註冊兩次
+  - `transform.Registry.NewRegistry` 必須完整填滿 `model.ALL_FORMATS × ALL_FORMATS` 矩陣，缺一對就 error
 - 時效/保留政策：
-    - OAuth 過期 skew 由 `auth/svc.Resolver` 決定，proxy 端不另外保留
-    - 單請求 body 上限 `body_limit_mb` (預設 200 MB)；SSE frame 上限 1 MiB；上游錯誤 body 日誌上限 64 KiB
-    - HTTP server `WriteTimeout: 0` (SSE 不可被切斷)；graceful shutdown `SHUTDOWN_TIMEOUT = 10s`
+  - OAuth 過期 skew 由 `auth/svc.Resolver` 決定，proxy 端不另外保留
+  - 單請求 body 上限 `body_limit_mb` (預設 200 MB)；SSE frame 上限 1 MiB；上游錯誤 body 日誌上限 64 KiB
+  - HTTP server `WriteTimeout: 0` (SSE 不可被切斷)；graceful shutdown `SHUTDOWN_TIMEOUT = 10s`
 - 額度/頻率限制：
-    - per-IP 60 requests / 1 min (固定窗口 in-memory mutex)；超限回 429
+  - per-IP 60 requests / 1 min (固定窗口 in-memory mutex)；超限回 429
 - 安全/隱私：
-    - `sensitiveHeaders` deny-list 8 個 key (`authorization` / `proxy-authorization` / `cookie` / `set-cookie` / `x-api-key` / `api-key` / `x-auth-token` / `x-amz-security-token`) 永不寫進錯誤日誌
-    - `sensitiveHeader()` 額外阻擋 hop-by-hop header (`host` / `connection` / `keep-alive` / `te` / `trailer` / `transfer-encoding` / `upgrade` / `proxy-authenticate` / `proxy-authorization`) 與所有 `x-forwarded-*`
-    - Codex OAuth payload log 只記 model/stream/store/instructions_bytes/has_instructions/input_roles/tool_names/parallel_tool_calls，原始 `instructions`、`input[].content`、`tools[].parameters` 永不進日誌
-    - API key 比對使用 `subtle.ConstantTimeCompare` 防 timing oracle
-    - `corsLocalhost` 限制瀏覽器 CORS 只能從 `localhost` / `127.0.0.1` 來
+  - `sensitiveHeaders` deny-list 8 個 key (`authorization` / `proxy-authorization` / `cookie` / `set-cookie` / `x-api-key` / `api-key` / `x-auth-token` / `x-amz-security-token`) 永不寫進錯誤日誌
+  - `sensitiveHeader()` 額外阻擋 hop-by-hop header (`host` / `connection` / `keep-alive` / `te` / `trailer` / `transfer-encoding` / `upgrade` / `proxy-authenticate` / `proxy-authorization`) 與所有 `x-forwarded-*`
+  - Codex OAuth payload log 只記 model/stream/store/instructions_bytes/has_instructions/input_roles/tool_names/parallel_tool_calls，原始 `instructions`、`input[].content`、`tools[].parameters` 永不進日誌
+  - API key 比對使用 `subtle.ConstantTimeCompare` 防 timing oracle
+  - `corsLocalhost` 限制瀏覽器 CORS 只能從 `localhost` / `127.0.0.1` 來
 - 路由保留政策：
-    - `BuildProvider` 對未支援 family 直接 error (fail-closed)；`newDispatcherWithAuth` 對單一 family 失敗採 continue，不讓整個 dispatcher 掛掉
+  - `BuildProvider` 對未支援 family 直接 error (fail-closed)；`newDispatcherWithAuth` 對單一 family 失敗採 continue，不讓整個 dispatcher 掛掉
 - 介面契約：
-    - 公開介面包含模型清單、三種文字協定、`count_tokens` 與圖片生成 (`/v1/models` / `/v1/chat/completions` / `/v1/responses` / `/v1/messages` / `/v1/messages/count_tokens` / `/v1/images/generations`)；admin 端點 3 條皆 501 (`/admin/accounts` / `/admin/stats` / `/admin/reload`)
+  - 公開介面包含模型清單、三種文字協定、`count_tokens` 與圖片生成 (`/v1/models` / `/v1/chat/completions` / `/v1/responses` / `/v1/messages` / `/v1/messages/count_tokens` / `/v1/images/generations`)；admin 端點 3 條皆 501 (`/admin/accounts` / `/admin/stats` / `/admin/reload`)
 
 ## 風險偵測 (Risk Detection)
 

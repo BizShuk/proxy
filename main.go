@@ -1,6 +1,6 @@
 // proxy is the standalone proxy-server binary carried by the proxy module —
 // the same `proxy` command the aggregated auth-cli mounts, reading the same
-// gosdk layered settings under the agentSDK namespace.
+// gosdk layered settings under the proxy namespace.
 package main
 
 import (

@@ -1,5 +1,5 @@
 {
-  "metric_url": "https://victoriametrics.local:8428/api/v1/write",
+  "metrics_url": "https://victoriametrics.local:8428/api/v1/write",
   "server": {
     "host": "",
     "port": 8317

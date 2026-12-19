@@ -16,11 +16,11 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     mkdir -p \
         /home/app/out \
-        /home/app/rootfs/home/app/.config/agentSDK/data \
-        /home/app/rootfs/home/app/.config/agentSDK/logs \
+        /home/app/rootfs/home/app/.config/proxy/data \
+        /home/app/rootfs/home/app/.config/proxy/logs \
     && printf 'app:x:10001:10001:app:/home/app:/sbin/nologin\n' >> /home/app/rootfs/etc/passwd \
     && printf 'app:x:10001:\n' >> /home/app/rootfs/etc/group \
-    && printf '{}\n' > /home/app/rootfs/home/app/.config/agentSDK/settings.json \
+    && printf '{}\n' > /home/app/rootfs/home/app/.config/proxy/settings.json \
     && ln -s /home/app/out/proxy /home/app/rootfs/home/app/app \
     && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /home/app/out/proxy .
 

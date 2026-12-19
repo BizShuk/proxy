@@ -11,6 +11,10 @@ import (
 //go:embed settings.example.json
 var Settings []byte
 
+//go:embed .env.example
+var Env []byte
+
 func init() {
 	cfgcmd.MustRegisterDefault("settings.json", Settings)
+	cfgcmd.MustRegisterDefault(".env", Env)
 }

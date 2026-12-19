@@ -1,6 +1,6 @@
 @baseUrl = http://127.0.0.1:8317
-@token = {{$dotenv AGENTSDK_PROXY_API_KEY}}
-@token = {{$processEnv AGENTSDK_PROXY_API_KEY}}
+@token = {{$dotenv PROXY_API_KEY}}
+@token = {{$processEnv PROXY_API_KEY}}
 
 ### OpenAI Chat Completions API (OpenAI Protocol)
 POST {{baseUrl}}/v1/chat/completions

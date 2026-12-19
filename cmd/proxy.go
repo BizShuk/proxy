@@ -21,7 +21,7 @@ var (
 	port = DEFAULT_PORT
 
 	// ProxyCmd starts the proxy server. Settings come from pxconfig.LoadConfig
-	// (gosdk layered viper under the agentSDK namespace).
+	// (gosdk layered viper under the proxy namespace).
 	ProxyCmd = &cobra.Command{
 		Use:   "proxy",
 		Short: "Start the proxy server",

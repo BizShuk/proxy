@@ -19,7 +19,7 @@ var (
 		Use:   "image-mcp",
 		Short: "Serve proxy image generation over MCP stdio",
 		Long: "Serve proxy image generation over MCP stdio.\n\n" +
-			"Set PROXY_IMAGE_API_KEY or AGENTSDK_PROXY_API_KEY in the server environment. " +
+			"Set PROXY_IMAGE_API_KEY or PROXY_API_KEY in the server environment. " +
 			"Base URL, port, model, and output directory can also be set with PROXY_IMAGE_* " +
 			"environment variables.",
 		RunE: func(cmd *cobra.Command, args []string) error {

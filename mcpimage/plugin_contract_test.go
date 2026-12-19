@@ -26,7 +26,7 @@ func TestProxyImagegenPluginContract(t *testing.T) {
 		"PROXY_IMAGE_BASE_URL",
 		"PROXY_IMAGE_PORT",
 		"PROXY_IMAGE_API_KEY",
-		"AGENTSDK_PROXY_API_KEY",
+		"PROXY_API_KEY",
 		"PROXY_IMAGE_MODEL",
 		"PROXY_IMAGE_OUTPUT_DIR",
 	}, codexServer["env_vars"])

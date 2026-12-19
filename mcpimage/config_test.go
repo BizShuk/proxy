@@ -43,9 +43,9 @@ func TestLoadConfigFromEnvAcceptsCustomProxyConnection(t *testing.T) {
 	assert.Equal(t, "artifacts/generated", cfg.OutputDir)
 }
 
-func TestLoadConfigFromEnvFallsBackToAgentSDKProxyAPIKey(t *testing.T) {
+func TestLoadConfigFromEnvFallsBackToProxyAPIKey(t *testing.T) {
 	cfg, err := LoadConfigFromEnv(mapLookup(map[string]string{
-		"AGENTSDK_PROXY_API_KEY": "agentsdk-secret",
+		"PROXY_API_KEY": "agentsdk-secret",
 	}))
 
 	require.NoError(t, err)

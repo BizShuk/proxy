@@ -122,7 +122,7 @@
 
 `領域流程 (Domain Flow):`
 
-1. `cmd/proxy.go` `ProxyCmd.RunE` 呼叫 `pxconfig.LoadConfig()`：先 `gosdkconfig.Default(WithAppName("agentSDK"))` 合併 `settings.json` + `settings.local.json` (env 變數 `APP_*` 可覆寫無 dash 的鍵)
+1. `cmd/proxy.go` `ProxyCmd.RunE` 呼叫 `pxconfig.LoadConfig()`：先 `gosdkconfig.Default(WithAppName("proxy"))` 合併 `settings.json` + `settings.local.json` (env 變數 `APP_*` 可覆寫無 dash 的鍵)
 2. `setDefaults` 補上 `server.port=8317`、`body_limit_mb=200`、timeout 預設值
 3. `ensureAPIKey`：若 `.env` 的 `API_KEYS` 為空，隨機產生一把 `sk-...` 放進 in-memory config (不寫回磁碟)
 4. `resolveAuthDir`：空字串時 fallback 到 `<AppDataDir>/auth`，`~` 開頭展開成絕對路徑
@@ -169,7 +169,7 @@ Realtime 語音不是第四種 request/response format，而是持續存在的�
 
 完整協定、failure semantics 與驗收證據：
 
-📄 [`plans/2026-07-26-gpt-realtime-voice-proxy.md`](plans/2026-07-26-gpt-realtime-voice-proxy.md)
+📄 [`plans/2026-12-19-Refresh.md`](plans/2026-12-19-Refresh.md) (原 `2026-07-26-gpt-realtime-voice-proxy.md`，已整併)
 
 ---
 
@@ -204,192 +204,22 @@ flowchart LR
 
 ## 使用方式 (Usage)
 
-`啟動伺服器 (Startup):`
+專案標準操作見 [`package.json`](package.json) (`pnpm run dev` / `start` / `test` / `build` / `install` / `lint` / `deploy:local` / `run:setup`).
 
 ```bash
-go run ./...                          # 預設綁 :8317
-go run ./... -- --port 9000           # 自訂埠
+pnpm run run:setup   # 首次準備 ~/.config/proxy 與 tmp/config
+pnpm run dev         # 開發模式啟動 (預設 :8317)
+pnpm run start       # 重新建置並在前景執行正式 binary
 ```
 
-或透過 pm2 (見 `ecosystem.config.js`，namespace `Service`)：
-
-```bash
-pm2 start ecosystem.config.js
-```
-
-`模型選項 (Model Options):`
-
-列出目前 proxy 內建的 Codex 模型，以及 Grok image-generation 可用的模型：
-
-```bash
-proxy options
-# `proxy models` 亦可使用
-```
-
-Codex 會先列出 `gpt-5`、`gpt-5-mini`、`gpt-5.6-sol`、`gpt-5.6-terra`、`gpt-5.6-luna`；接著列出 OpenAI 的 `gpt-image-2` 與目前圖片 MCP 的 `grok-imagine-image-quality`。
-
-`公共 API 端點 (Public Endpoints):`
-
-| Path                          | Method | 用途                                                |
-| ----------------------------- | ------ | --------------------------------------------------- |
-| `/health`                     | GET    | 自訂 health (`{"status":"ok"}`)                     |
-| `/healthz` / `/ping`          | GET    | gosdk 提供的運維端點                                |
-| `/v1/models`                  | GET    | 列出 dispatcher 中所有 provider 的 catalog          |
-| `/v1/chat/completions`        | POST   | OpenAI Chat Completions 介面 (代理至各家上游)        |
-| `/v1/responses`               | POST   | OpenAI Responses 介面 (代理至各家上游)               |
-| `/v1/messages`                | POST   | Anthropic Messages 介面                              |
-| `/v1/messages/count_tokens`   | POST   | Anthropic 原生 token count 代理 (若 provider 支援)   |
-| `/v1/images/generations`      | POST   | OpenAI `gpt-image-*` / xAI Imagine 圖片生成；JSON pass-through |
-| `/v1/images/edits`            | POST   | OpenAI `gpt-image-*` / `dall-e-*` personal image outfit/hair edit；multipart pass-through |
-| `/v1/realtime?model=...`      | GET    | OpenAI Realtime WebSocket event/audio tunnel          |
-| `/v1/realtime/calls`          | POST   | WebRTC unified-interface SDP/session 建立             |
-| `/v1/realtime/client_secrets` | POST   | 建立瀏覽器/行動端使用的短效 Realtime credential      |
-| `/admin/accounts`             | GET    | 預留 — `notImplemented`                             |
-| `/admin/stats`                | GET    | 預留 — `notImplemented`                             |
-| `/admin/reload`               | POST   | 預留 — `notImplemented`                             |
-
-`路由規範 (Routing Examples):`
-
-```text
-claude-3-5-sonnet-20240620                → anthropic
-gpt-4o / o1-preview                      → openai (api_key) / openai-codex-oauth (oauth)
-grok-2 / grok-2-mini                     → xai
-gemini-1.5-pro                           → google
-MiniMax-Text-01 / minimax-M2             → minimax
-openai/gpt-4o                            → openai (強制走 openai family)
-xai-responses/grok-4.5                    → xai (強制走 Responses)
-xai-chat/grok-4.5                         → xai (強制走 Chat Completions)
-xai-messages/grok-4.5                     → xai (強制走 Messages)
-```
-
-`xAI Grok OAuth inference contract`:
-
-| Credential | Profile | Base URL | 支援的上游協定 |
-| ---------- | ------- | -------- | -------------- |
-| `xai` API key | `xai` | `https://api.x.ai` | Responses、Chat Completions |
-| `xai` OAuth | `xai-grok-oauth` | `https://cli-chat-proxy.grok.com/v1` | Responses、Chat Completions、Messages |
-
-- OAuth Responses endpoint：`/responses`；缺少 `store` 時補 `false`，並確保 `include` 含 `reasoning.encrypted_content`。
-- Anthropic Messages 與 Responses 之間的 reasoning history 保留原始順序與 `id` / `summary` / `content` / `encrypted_content` / `status`；opaque metadata 透過 v2 `thinking.signature`（串流為 `signature_delta`）交給 Claude Code 往返，並相容既有 v1 signature decode，避免 tool loop 第二輪遺失 Grok reasoning state。
-- OAuth Chat endpoint：`/chat/completions`；串流時補 `stream_options.include_usage=true`。
-- OAuth Messages endpoint：`/messages`；`max_tokens` 缺少或為 `0` 時補 `128000`。
-- OAuth request 固定注入 `X-XAI-Token-Auth: xai-grok-cli`、`x-authenticateresponse: authenticate-response`、`x-grok-client-*` 與 request metadata；`x-grok-model-override` 由實際 routed model 產生，不能由 downstream spoof。
-- OAuth response 的 `x-grok-context-window`、`x-grok-max-completion-tokens`、`x-models-etag`、`x-should-retry` 會在成功與錯誤回應中安全轉送。
-- xAI 登入、token refresh 與持久化仍由 `github.com/bizshuk/auth` 的 `xai_oauth` device flow 負責；本專案實作的是三種 inference wire protocol，不代理 Grok Conversations / Workspaces 產品 API。
-
-`Image generation provider contract`:
-
-- downstream 呼叫 `POST /v1/images/generations`；必要欄位為 `model` 與 `prompt`，其餘欄位原樣轉送。
-- `gpt-image-*` 與 `dall-e-*` model 使用 `openai` API-key credential，直接呼叫 `https://api.openai.com/v1/images/generations`。
-- xAI model 使用 `xai` API-key 或 OAuth credential，直接呼叫 `https://api.x.ai/v1/images/generations`；OAuth 使用既有 resolver 換發後的 access token 作 Bearer。
-- OpenAI OAuth credential 會解析成 Codex profile；Codex profile 不提供圖片 endpoint，因此不會把 Codex OAuth token 當作 OpenAI API key 使用。
-- Imagine OAuth request 不帶 inference-only 的 `X-XAI-Token-Auth`、`x-authenticateresponse` 或 `x-grok-model-override`。
-- upstream status、safe headers 與 JSON body 原樣回傳；若 client 要儲存圖片，應送 `response_format: "b64_json"` 並由 client-side MCP tool 解碼。
-- timeout 對齊 Grok Build：總請求 `300s`、response-header wait `240s`。
-
-`Image Edit provider contract`:
-
-- downstream 呼叫 `POST /v1/images/edits`；必要 multipart fields 為 `model`、`prompt` 與非空 `image`，其餘 fields 原樣轉送。
-- `gpt-image-*` 與 `dall-e-*` model 使用 `openai` API-key credential，直接呼叫 `https://api.openai.com/v1/images/edits`；proxy 不把 image bytes 或 prompt 寫入一般 routing log。
-- OpenAI OAuth/Codex credential 不提供 Image Edit capability；必須由 server-side `OPENAI_API_KEY` 或 stored OpenAI API-key credential 提供上游 Bearer。
-- upstream status、safe headers 與 JSON body 原樣回傳；success response 預期為 OpenAI `data[].b64_json`。
-
-### Codex / Claude Code 圖片生成 Plugin
-
-Plugin 只負責啟動 `stdio MCP` server；`proxy` binary 與 HTTP proxy server 是兩個獨立程序。先安裝 binary，並另行啟動 HTTP proxy：
-
-```bash
-go install .
-proxy --port 8317
-```
-
-`Codex` 安裝：
-
-```bash
-export PROXY_IMAGE_BASE_URL="http://127.0.0.1"
-export PROXY_IMAGE_PORT="8317"
-export PROXY_IMAGE_API_KEY="sk-..."
-export PROXY_IMAGE_MODEL="grok-imagine-image-quality"
-export PROXY_IMAGE_OUTPUT_DIR="images"
-
-codex plugin marketplace add .
-codex plugin add proxy-imagegen@proxy-local
-```
-
-`Codex` plugin 透過 `env_vars` 從啟動 Codex 的環境轉送設定；變更後需開新 session。`PROXY_IMAGE_API_KEY` 必填，也可改用既有的 `AGENTSDK_PROXY_API_KEY`。
-
-`Claude Code` 安裝：
-
-```bash
-export PROXY_IMAGE_API_KEY="sk-..."
-
-claude plugin marketplace add .
-claude plugin install proxy-imagegen@proxy-local \
-  --config base_url=http://127.0.0.1 \
-  --config port=8317 \
-  --config api_key="$PROXY_IMAGE_API_KEY" \
-  --config model=grok-imagine-image-quality
-```
-
-安裝後可直接要求 agent 生成圖片，或呼叫 `/imagine <prompt>`。`generate_image` 會回傳 inline MCP image content，並預設把檔案寫到目前專案的 `images/`。
-
-| 設定 | 預設值 | 說明 |
-| --- | --- | --- |
-| `PROXY_IMAGE_BASE_URL` / `base_url` | `http://127.0.0.1` | Proxy scheme 與 host，不含 port |
-| `PROXY_IMAGE_PORT` / `port` | `8317` | Proxy HTTP port |
-| `PROXY_IMAGE_API_KEY` / `api_key` | 無 | Proxy 接受的 Bearer key，必填 |
-| `PROXY_IMAGE_MODEL` / `model` | `grok-imagine-image-quality` | 工具未指定 `model` 時使用 |
-| `PROXY_IMAGE_OUTPUT_DIR` | `images` | Codex 可覆寫；相對路徑必須留在專案內 |
-
-若要使用 OpenAI `gpt-image-2`，在 proxy 執行環境提供 `OPENAI_API_KEY`，並把 `PROXY_IMAGE_MODEL` / plugin `model` 設為 `gpt-image-2`；MCP 連回 proxy 的 `PROXY_IMAGE_API_KEY` 仍是另一組 proxy access key。
-
-`HTTP client 設定範例 (Client Config):`
-
-```bash
-# Claude Code (.env or settings.local.json)
-ANTHROPIC_BASE_URL=http://localhost:8317
-ANTHROPIC_API_KEY=sk-...
-
-# Codex CLI
-OPENAI_BASE_URL=http://localhost:8317/v1
-OPENAI_API_KEY=sk-...
-
-# Server-side Realtime WebSocket
-websocat -H='Authorization: Bearer sk-...' \
-  'ws://localhost:8317/v1/realtime?model=gpt-realtime-2.1'
-```
-
-`瀏覽器 Realtime WebRTC sample:`
-
-```bash
-python3 -m http.server 8080 --directory scripts
-open http://localhost:8080/realtime-webrtc.html
-```
-
-頁面會把 SDP 與 session config 送到 proxy 的 `/v1/realtime/calls`；麥克風與模型音訊走 WebRTC media track，Realtime events 走 `oai-events` data channel。瀏覽器欄位只應填 proxy API key，不得填 OpenAI upstream key。
-
-`結構化日誌 (Structured Logs):`
-
-- `proxy request routed` / `proxy request completed` / `proxy count_tokens routed`
-- `proxy transform warning` / `proxy transform semantic loss`
-- `proxy codex request payload` (Debug 級，脫敏)
-- `proxy upstream error response` / `proxy upstream stream error`
-- `proxy realtime session routed` / `proxy realtime session completed` / `proxy realtime upstream failed`
-
-`Metrics (OTel):`
-
-- `agentsdk.proxy.transform.warnings` (counter, labels: provider / source_format / target_format)
-- `agentsdk.proxy.transform.losses` (counter, labels: provider / source_format / target_format)
+完整端點、路由範例、xAI Grok OAuth / Image / Edit contract 與 Plugin 安裝說明見 [`docs/cli.md`](docs/cli.md).
 
 ---
 
-## 改善建議 (Improvement Suggestions)
+## 已淘汰功能 (Deprecated Features)
 
-依 codebase 觀察：
-
-- [ ] 補齊 admin 端點 (`/admin/accounts`、`/admin/stats`、`/admin/reload`)：目前回 501，但 server 已經持有了 `Catalog` 與 `Dispatcher`，寫一個 `listAccounts` / `reloadDispatcher` 即可落地；能讓 multi-credential 管理不需 ssh 上機器
-- [ ] 從 `model.Format` 收斂為 enum-ish union：`svc/transform/registry.go` 與 `svc/upstream/profile.go` 各用一個 `Format` 字串做配對，加上 `Endpoints map[Format]string`；當前 8-pair matrix 是手寫的，若把 3 個 format 用 sealed interface 表示，能讓 missing-pair 驗證從 run-time 提前到 compile-time
-- [ ] `Dispatcher.AdvertisedModels` 與 `Catalog.AdvertisedModels` 兩套來源需收斂：現在 `/v1/models` 只看 dispatcher，若 dispatcher 為 nil 就退回 catalog；應該設計一個 `ModelLister` interface 兩者都實作、由 server 注入一份
-- [ ] 把 `subosito/gotenv` 與 `goccy/go-yaml` 從 indirect 收掉：`go.mod` 的 indirect 區顯示這兩個是 gosdk 拖來的，本專案未直接用；定期 `go mod tidy` 可減少供應鏈面
-- [ ] 補上 healthz 與 ping 的 coverage：handlers 透過 `router.HealthRouterGroup` 借用 gosdk 的端點，但 proxy 自己的整合測試 (`handlers/server_test.go`) 應再驗一次 `/health` 對 `gin.SetMode(gin.ReleaseMode)` 切換的反應
-- [ ] `Settings.example.json` 的 `cloaking: {}` 對應 `Config.Cloaking map[string]any` 但下游沒有任何 handler 讀它；若屬未來預留，應在 spec 註明；若是遺留 dead config，移除以免誤導
+| 淘汰日期 | 功能 | 原始文件 | 說明 |
+| -------- | ---- | -------- | ---- |
+| 2026-12-19 | `client-llm-adaptor` (`proxy/adaptor/`) | `2026-07-16-client-llm-adaptor.md` | 已由 `pairwise transform` 取代並於 commit `c424a13` 移除 |
+| 2026-12-19 | `flatten-auth-provider-packages` (`provider/<name>/`) | `2026-07-19-flatten-auth-provider-packages.md` | 未採用, 已確認移除 |
+| 2026-12-19 | `extract-llm-provider-module` (`github.com/bizshuk/llm_provider`) | `2026-07-20-extract-llm-provider-module.md` | 未採用, 已確認移除 |

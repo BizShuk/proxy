@@ -3,7 +3,7 @@ module github.com/bizshuk/proxy
 go 1.26.0
 
 require (
-	github.com/bizshuk/agentsdk v0.0.86
+	github.com/bizshuk/agentsdk v0.0.91
 	github.com/bizshuk/auth v0.0.2
 	github.com/bizshuk/gosdk v1.8.5
 	github.com/gin-gonic/gin v1.11.0

@@ -14,7 +14,7 @@ proxy/
 │   ├── options.go                # proxy options/models; Codex + OpenAI/Grok image model catalog
 │   └── image_mcp.go              # proxy image-mcp; stdio MCP entry
 ├── config/
-│   ├── config.go                 # Config struct + LoadConfig (gosdk viper, APP_NAME="agentSDK")
+│   ├── config.go                 # Config struct + LoadConfig (gosdk viper, APP_NAME="proxy")
 │   └── example/                  # settings.example.json (host/port/auth_dir/timeouts/...; 不含 API_KEYS, 未設時啟動自動產生), `config default` 複製到設定目錄
 ├── mcpimage/                     # Codex / Claude Code 共用圖片 MCP server
 │   ├── config.go                 # base URL / port / API key / model / output 設定
@@ -84,7 +84,7 @@ proxy/
 - CLI: `github.com/spf13/cobra` v1.10.2 + `github.com/spf13/viper` v1.21.0
 - Config / logging / middleware: `github.com/bizshuk/gosdk` v1.3.5
 - Auth: `github.com/bizshuk/auth` v0.0.2 (FileStore + svc.Resolver + provider.For)
-- Provider SDK: `github.com/bizshuk/agentsdk` v0.0.49 (core + provider/\* + protocol/sse + antigravity 協定)
+- Provider SDK: `github.com/bizshuk/agentsdk` v0.0.91 (core + provider/\* + protocol/sse + antigravity 協定)
 - MCP SDK: `github.com/modelcontextprotocol/go-sdk` v1.6.0
 - Observability: `log/slog` (stdlib) + `go.opentelemetry.io/otel` v1.44.0
 - Test: `github.com/stretchr/testify` v1.11.1
@@ -96,8 +96,8 @@ proxy/
 - `model.Format` 分成 `CLIENT_FORMATS` 與 `PROVIDER_FORMATS`：client format 是 proxy 對外收也對外送的協定，provider format (目前只有 `antigravity`) 只能當 transform 目標。`transform.Registry` 因此只對 client format 做 complete-matrix 檢查 (缺一對就 error)，另外要求每個 provider format 至少有一個 client 能到達、且永不出現在 pair 的 `From` 側。
 - Antigravity 是 provider-only format：wire 是 Gemini `generateContent` 外包一層 Cloud Code envelope (`model` / `project` / `userAgent` / `requestType` / `requestId` / `request`)，與公開 Gemini API 完全不同的 endpoint 與語意，所以不併入 `google` profile。目前只有 `anthropic-messages` 能到達；`openai-chat` / `openai-responses` 打過來會拿到明確的 unsupported-pair 錯誤，而不是被降級轉譯。
 - Antigravity endpoint 分流：非串流走 `/v1internal:generateContent`，串流走 `/v1internal:streamGenerateContent?alt=sse` (不帶 `alt=sse` 會回 chunked JSON 而非 SSE)。`Profile.StreamEndpoints` 就是為這種「串流與非串流不同路徑」而存在；`buildEndpointURL` 因此放寬為允許 profile 常數自帶固定 query，但仍禁止 fragment。
-- `Profile.ApplyCredentialBody` 是 `NormalizeRequest` 的`憑證版孿生 hook`：後者在憑證解析`前`執行，看不到憑證，所以「wire format 把帳號狀態放在 body 而非 header」的 provider 無處落腳。Antigravity 是目前唯一需要的 (envelope 的 `project`)，但 `client.go` 因此不再有 `if profile.ID == ANTIGRAVITY` 的硬編碼特判 —— transport 只問 hook 是不是 nil。
-- `svc/upstream/antigravity.go` 只剩填這個 hook 的實作 (約 50 行)。先前的 project 查詢與快取已隨 auth 接手而刪除。
+- `Profile.ApplyCredentialBody` 是 `NormalizeRequest` 的`憑證版孿生 hook`：後者在憑證解析`前`執行，看不到憑證，所以「wire format 把帳號狀態放在 body 而非 header」的 provider 無處落腳。Antigravity 是目前唯一需要的 (envelope 的 `project`)，transport 只問 hook 是不是 nil。
+- `svc/upstream/antigravity.go` 負責實作 `ApplyCredentialBody` hook。
 - Antigravity tool schema 的 wire 欄位是 `parameters` 而非 `parametersJsonSchema` (gateway 以 protobuf Schema 驗證)；claude-\* 模型帶 tools 時必須補 `toolConfig.functionCallingConfig.mode = VALIDATED`。三份獨立實作 (CLIProxyAPI、antigravity-claude-proxy、antigravity-proxy) 對這兩點一致。
 - Antigravity tool loop 的 thought signature 必須跨請求還原：Gemini 3 會拒絕任何缺 `thoughtSignature` 的重播 functionCall，但 Anthropic Messages 的 `tool_use` block 沒有這個欄位。proxy 兩手都做 —— response/stream 把 signature 寫在 block 上 (保留未知欄位的 client 直接可用)，同時以 tool_use ID 為鍵存進 `antigravitySignatureCache` (bounded 4096, FIFO)，request 端在 block 沒帶 signature 時查回。key 選 tool_use ID 是因為它由 gateway 產生、原樣經 client 折返，即使 client 丟欄位也不會變。這是 transform 層唯一的跨請求狀態：producer 與 consumer 是不同請求，放不進 request-scoped `Exchange`；而 `svc/upstream` 看不到 decode 後的 response。
 - Antigravity 的`協定`歸 `agentsdk/provider/antigravity` 所有: endpoint、client identity header、host fallback、project discovery、Cloud Code envelope 與 Google-dialect schema 轉換都在那邊，`model/antigravity` 只是 alias。proxy 只保留 `wire-to-wire` 的 transform —— agentsdk 的 encode/decode 走 `core.ModelRequest`，那是最小公分母抽象，帶不動 Anthropic 的 thinking signature / cache_control / 多模態 tool result。
@@ -105,9 +105,9 @@ proxy/
 - Tool schema 轉換委由 `ag.CleanSchema`: 它把 type 轉大寫、collapse union、過濾 unsupported keyword。proxy 只在呼叫前補一個正規化 —— `{"type":"object"}` 這種完全沒有 `properties` 的零參數 tool，agentsdk 的 placeholder 規則不會觸發 (它只認 `properties: {}`)，而 Google 兩種都拒。
 - `Provider wire fact` 一律不在 proxy 宣告：base URL、endpoint path、identity header、client version、預設 model 都屬於該 vendor 的 `agentsdk/provider/*` package，`svc/upstream` 只引用 (`sdkanthropic.*` / `sdkcodex.*` / `sdkgrok.*` / `ag.*`)。判準是「換一支 client 打同一個 gateway 也一樣」。唯一豁免是 `api.openai.com` —— agentsdk 只模型化 Codex OAuth endpoint，沒有 `provider/openai` adapter，所以那組 `OPENAI_*` 常數暫留 proxy。`svc/upstream/boundary_test.go` 把這條規則變成會失敗的測試。
 - `Profile.ApplyIdentityHeaders` 是 `ApplyCredentialBody` 的 header 版孿生：gateway 在憑證之外還檢查的「誰在呼叫」(Codex 的 originator/version、Antigravity 的 IDE identity、Grok OAuth 的 CLI identity 與 tracking id) 由 profile 自帶 hook，`client.go` 只問 hook 是不是 nil。因此 transport 內已無任何 `if profile.ID == ...` 分支。`Surface` 參數存在的理由是 xAI：Imagine 走公開 host，會拒收 inference 用的 cli-chat-proxy identity header。
-- `Profile.OAuthScheme` 讓憑證種類影響 auth header 成為`資料`而非分支：Anthropic 同一 endpoint 對 API key 讀 `x-api-key`、對 access token 讀 `Authorization`。空值表示兩者相同。原本的 `AnthropicVersion` 欄位已刪除 (只有一個 profile 用)，改由該 profile 的 identity hook 發送。
+- `Profile.OAuthScheme` 讓憑證種類影響 auth header 成為`資料`而非分支：Anthropic 同一 endpoint 對 API key 讀 `x-api-key`、對 access token 讀 `Authorization`。空值表示兩者相同。
 - `CLIENT_IDENTIFIER = "proxy"` 是本程式對 gateway 的自稱，刻意不冒用參考 CLI 的名字 —— gateway 依此歸因流量，冒名會錯報呼叫者。這是少數留在 `svc/upstream` 的字串常數之一。
-- Dispatcher 與 Catalog 並存：Dispatcher 持有 live `core.Provider`，供 `/v1/models` 取 catalog；Catalog 持有每家 profile 的 endpoint/auth header/normalizer，供 `Client.do` 使用。短期不收斂 (見 `docs/specs/2026-07-16-pairwise-agent-provider-transform.md` 之 Phase C 註記)。
+- Dispatcher 與 Catalog 並存：Dispatcher 持有 live `core.Provider`，供 `/v1/models` 取 catalog；Catalog 持有每家 profile 的 endpoint/auth header/normalizer，供 `Client.do` 使用。短期不收斂 (見 [`docs/specs/2026-12-19-Summary.md`](docs/specs/2026-12-19-Summary.md)，原 `2026-07-16-pairwise-agent-provider-transform.md`)。
 - `Pair.NewStream` 採「factory 產生 isolated `StreamTransform`」模型：每個請求一份狀態，無共享 mutex；與 `StreamCollector` 的 `Push`/`Close` 模型對稱。
 - `handleBridge`：當 client 要求非串流但 `Profile.NormalizeRequest` 標記 `BridgeToNonStream=true` (例如 Codex OAuth 強制 `stream:true`) 時，把上游 SSE 流整段收集後回 JSON；`boundedStreamCollector` 防止記憶體爆。
 - `extractAPIKey` 同時支援 `x-api-key` 與 `Authorization: Bearer`，匹配走 `subtle.ConstantTimeCompare` 防 timing oracle；map membership 本身會洩漏，range loop 才是常數時間。
@@ -129,9 +129,9 @@ proxy/
 - `normalizeXAIGrokOAuthRequest` 保留 xAI-specific raw tools；Responses 預設 `store:false` + `reasoning.encrypted_content`，streaming Chat 合併 `stream_options.include_usage:true`，Messages 缺少 `max_tokens` 時用 `128000`。
 - Anthropic `thinking` 與 Responses typed `reasoning` 必須對稱：v2 `thinking.signature` 保存 `id` / exact `summary` / optional `content` / `encrypted_content` / `status`，decoder 保持 v1 (`id` / `encrypted_content`) compatibility；SSE 在 reasoning item 完成時送 `signature_delta`，非本 proxy 產生的 Anthropic signature 只記 semantic loss，不冒充 Responses encrypted state。
 - SSE framing 由 agentsdk `provider/protocol/sse` 單一擁有；`model/sse.go` 只保留 compatibility aliases / wrappers。共用 decoder 只在 stream 開頭移除 UTF-8 BOM，provider / format terminal semantics 仍留在個別 transform。
-- auth storage provider ID 與 Agents SDK provider ID 不同名 (`xai` vs `grok`、`openai` vs `codex`)，這個邊界映射由 agentsdk 的 `provider/credential` 擁有 (`credential.RouteID` / `credential.Names`)，proxy 不再自備路由表。舊碼的 `familiesInDefaultOrder` 直接向 resolver 查 `codex`，但 auth 從不以該名存憑證，故 codex 憑證實際上永遠只能從 env fallback 進來；改用 `credential.Names()` 後修正。
+- auth storage provider ID 與 Agents SDK provider ID 不同名 (`xai` vs `grok`、`openai` vs `codex`)，這個邊界映射由 agentsdk 的 `provider/credential` 擁有 (`credential.RouteID` / `credential.Names`)。
 - `core.Provider` 是純能力介面 (`Generate` / `Stream`)，不帶 `ID()` / `Models()`：名字屬於索引 adapter 的 registry，不屬於 adapter 自身。因此 `Dispatcher.Set(name, adapter)` 由呼叫端給名，`AdvertisedModels` 走 `provider.Catalog(name)`（免憑證、免 I/O）。
-- 憑證不再於建構時快照：`credential.Source.Decorator()` 每次呼叫重新向 auth store 解析，token 輪替不需 `Dispatcher.Replace`。startup 仍探測一次，讓沒有憑證的 family 不出現在 `/v1/models`。
+- `credential.Source.Decorator()` 每次呼叫重新向 auth store 解析憑證，token 輪替不需 `Dispatcher.Replace`。startup 仍探測一次，讓沒有憑證的 family 不出現在 `/v1/models`。
 - OpenAI Realtime 是獨立 transport，不加入 `model.ALL_FORMATS`：`/v1/realtime` 透過 WebSocket 雙向 tunnel；`/v1/realtime/calls` 與 `/v1/realtime/client_secrets` 代理 WebRTC 初始化。三者保留 OpenAI GA event schema，不做 pairwise transform。
 - Realtime 只接受標準 OpenAI API-key credential，不使用 ChatGPT Codex OAuth；downstream authorization 永不透傳，音訊與 event payload 永不寫入 log。
 
@@ -166,76 +166,42 @@ proxy/
 
 完整鏈路圖、success/failure sequence diagram、stage 對照表：
 
-📄 [`docs/specs/2026-07-22-debug-payload-chain.md`](specs/2026-07-22-debug-payload-chain.md)
+📄 [`docs/specs/2026-12-19-Summary.md`](docs/specs/2026-12-19-Summary.md) (原 `2026-07-22-debug-payload-chain.md`，已整併)
 
 實作在 `handlers/debug_log.go` (`emitDebugPayload` / `emitDebugFailure` / `truncateBytes`)，觸發點散佈於 `handlers/handler.go` (Handle + HandleCountTokens 共 9 個 emit 點)。
 
 ## 開發指南 (Development Guide)
 
-### 前置需求 (Prerequisites)
+建置、測試、靜態檢查與部署入口集中於 [`package.json`](package.json)：
 
-- Go 1.26.0
-- Node.js / npm（只作為統一開發命令入口，無 runtime dependency）
-- 已安裝 `bizshuk/gosdk`、`bizshuk/auth`、`bizshuk/agentsdk` (透過 go.mod 自動取得)
-- 本機預期有 `~/.config/agentSDK/settings.local.json` (首次跑 `proxy config init` 會建立)
+- `pnpm run run:setup` — 準備 `~/.config/proxy` 與 `tmp/config`
+- `pnpm run dev` / `pnpm run start` — 開發模式 / 前景執行正式 binary
+- `pnpm run build` / `pnpm run test` / `pnpm run lint` / `pnpm run ci`
+- `pnpm run deploy:local` — 依 `deployment.yml` 與 `ecosystem.config.js` 透過 pm2 部署
 
-### 安裝 (Installation)
-
-```bash
-go mod download
-```
-
-### 建置 (Build)
-
-```bash
-npm run build
-```
-
-### 測試 (Test)
-
-```bash
-npm test
-```
-
-(整個專案大量使用 `_test.go`：handlers/ 有 10 個、svc/transform/ 有 13 個、svc/route 有 1 個、svc/upstream 有 5 個、model 有 5 個、mcpimage/ 有 5 個。)
-
-### 靜態檢查與完整驗證 (Static Analysis and Verification)
-
-```bash
-npm run vet
-npm run verify
-```
-
-`npm run verify` 依序執行完整 Go test、build 與 vet；實際 Go 命令集中定義於 `package.json`。
-
-### 部署 (Deploy)
-
-- 單機：`go build && ./proxy --port 8317`
-- pm2 (見 `ecosystem.config.js`)：`pm2 start ecosystem.config.js` (namespace `Service`、instances 1)
-
-設定位於 `~/.config/agentSDK/settings.json` 與 `settings.local.json`；CLI `proxy config get|set` (由 `gosdk/cmd.ConfigCmd` 提供) 可即時讀寫。
+完整前置需求與設定說明見 [`docs/development.md`](docs/development.md)。
 
 ## 慣例 (Conventions)
 
 - Naming:
-    - `model.Format` 用小寫 hyphenated 字串 (`"openai-chat"`、`"anthropic-messages"`、`"openai-responses"`)
-    - 常數使用 `SCREAMING_SNAKE_CASE` (例如 `MAX_UPSTREAM_ERROR_BYTES`、`ANTHROPIC_OAUTH_BETA`)
-    - Profile ID 一律小寫無空白 (例如 `anthropic`、`openai-codex-oauth`、`xai-grok-oauth`、`minimax`)
+  - `model.Format` 用小寫 hyphenated 字串 (`"openai-chat"`、`"anthropic-messages"`、`"openai-responses"`)
+  - 常數使用 `SCREAMING_SNAKE_CASE` (例如 `MAX_UPSTREAM_ERROR_BYTES`、`ANTHROPIC_OAUTH_BETA`)
+  - Profile ID 一律小寫無空白 (例如 `anthropic`、`openai-codex-oauth`、`xai-grok-oauth`、`minimax`)
 - Error handling:
-    - 內部錯誤統一用 `*model.ProxyError` (Kind/Status/Code/Message/Cause)，`writeError` 依 `format` 編碼回來源格式
-    - `Kind` 透過 `StatusCode()` 取得 HTTP status，並透過 `publicErrorType` 映射為 wire error type (`invalid_request_error` / `authentication_error` / `rate_limit_error` / `api_error`)
-    - `Cause` 透過 `Unwrap()` 暴露給 `errors.As/Is`
+  - 內部錯誤統一用 `*model.ProxyError` (Kind/Status/Code/Message/Cause)，`writeError` 依 `format` 編碼回來源格式
+  - `Kind` 透過 `StatusCode()` 取得 HTTP status，並透過 `publicErrorType` 映射為 wire error type (`invalid_request_error` / `authentication_error` / `rate_limit_error` / `api_error`)
+  - `Cause` 透過 `Unwrap()` 暴露給 `errors.As/Is`
 - Logging:
-    - 一律 `log/slog` (`_ "github.com/bizshuk/gosdk/log"` 在 main.go 設定 default logger)
-    - 結構化 attrs：必含 `request_id` (handler 自己用 `requestID()` 從 `x-request-id` 或新 uuid 補上)、`provider`、`model`、`source_format`、`target_format`
-    - 4xx/5xx 上游錯誤走 `Error` 級 + `logUpstreamError` 過濾敏感 header
+  - 一律 `log/slog` (`_ "github.com/bizshuk/gosdk/log"` 在 main.go 設定 default logger)
+  - 結構化 attrs：必含 `request_id` (handler 自己用 `requestID()` 從 `x-request-id` 或新 uuid 補上)、`provider`、`model`、`source_format`、`target_format`
+  - 4xx/5xx 上游錯誤走 `Error` 級 + `logUpstreamError` 過濾敏感 header
 - Testing:
-    - 全部使用 `testify/assert` 與 `testify/require`
-    - `model.ALL_FORMATS` 在 `Registry.NewRegistry` 內被列舉驗證；測試通常用 `NewDefaultRegistry()` 拿到 production matrix
-    - SSE 測試透過 `model.NewBoundedSSEDecoder` 與 `model.WriteSSE` compatibility facade 構造 round-trip，並驗證其型別與錯誤直接對應 agentsdk `provider/protocol/sse`
+  - 全部使用 `testify/assert` 與 `testify/require`
+  - `model.ALL_FORMATS` 在 `Registry.NewRegistry` 內被列舉驗證；測試通常用 `NewDefaultRegistry()` 拿到 production matrix
+  - SSE 測試透過 `model.NewBoundedSSEDecoder` 與 `model.WriteSSE` compatibility facade 構造 round-trip，並驗證其型別與錯誤直接對應 agentsdk `provider/protocol/sse`
 - Streaming:
-    - `StreamTransform.Push(ctx, frame)` 與 `Close(ctx)` 都接收 ctx，便於 client 取消時及時釋放
-    - `WriteTimeout: 0` 在 `newHTTPServer` 內強制設定；client cancel 走 graceful shutdown
+  - `StreamTransform.Push(ctx, frame)` 與 `Close(ctx)` 都接收 ctx，便於 client 取消時及時釋放
+  - `WriteTimeout: 0` 在 `newHTTPServer` 內強制設定；client cancel 走 graceful shutdown
 - 設定覆寫:
-    - 非機密設定一律 snake_case (例如 `server.port`、`auth_dir`、`body_limit_mb`、`timeouts.messages_ms`、`realtime.max_connections`) → `settings.json` + `settings.local.json`
-    - 機密 (credential) 一律 SCREAMING_SNAKE 放 `.env`: `API_KEYS=sk-a,sk-b` (逗號分隔, 對應 `Config.APIKeys`)
+  - 非機密設定一律 snake_case (例如 `server.port`、`auth_dir`、`body_limit_mb`、`timeouts.messages_ms`、`realtime.max_connections`) → `settings.json` + `settings.local.json`
+  - 機密 (credential) 一律 SCREAMING_SNAKE 放 `.env`: `API_KEYS=sk-a,sk-b` (逗號分隔, 對應 `Config.APIKeys`)

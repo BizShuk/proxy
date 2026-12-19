@@ -23,7 +23,7 @@ const (
 	ENV_BASE_URL           = "PROXY_IMAGE_BASE_URL"
 	ENV_PORT               = "PROXY_IMAGE_PORT"
 	ENV_API_KEY            = "PROXY_IMAGE_API_KEY"
-	ENV_AGENTSDK_API_KEY   = "AGENTSDK_PROXY_API_KEY"
+	ENV_PROXY_API_KEY      = "PROXY_API_KEY"
 	ENV_MODEL              = "PROXY_IMAGE_MODEL"
 	ENV_OUTPUT_DIR         = "PROXY_IMAGE_OUTPUT_DIR"
 	ENV_CLAUDE_PROJECT_DIR = "CLAUDE_PROJECT_DIR"
@@ -49,7 +49,7 @@ func LoadConfigFromEnv(lookup func(string) (string, bool)) (Config, error) {
 	cfg := Config{
 		BaseURL:    envOrDefault(lookup, ENV_BASE_URL, DEFAULT_BASE_URL),
 		Port:       DEFAULT_PORT,
-		APIKey:     firstNonBlankEnv(lookup, ENV_API_KEY, ENV_AGENTSDK_API_KEY),
+		APIKey:     firstNonBlankEnv(lookup, ENV_API_KEY, ENV_PROXY_API_KEY),
 		Model:      envOrDefault(lookup, ENV_MODEL, DEFAULT_MODEL),
 		OutputDir:  envOrDefault(lookup, ENV_OUTPUT_DIR, DEFAULT_OUTPUT_DIR),
 		ProjectDir: strings.TrimSpace(envValue(lookup, ENV_CLAUDE_PROJECT_DIR)),
@@ -74,7 +74,7 @@ func (c Config) Validate() error {
 		return fmt.Errorf(
 			"image MCP config: %s or %s is required",
 			ENV_API_KEY,
-			ENV_AGENTSDK_API_KEY,
+			ENV_PROXY_API_KEY,
 		)
 	}
 	if strings.TrimSpace(c.Model) == "" {
