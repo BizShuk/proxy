@@ -11,10 +11,8 @@
     "install": "go install .",
     "lint": "gofmt -l . && go vet ./...",
     "ci": "pnpm run lint && pnpm run test && pnpm run build",
-    "deploy:proxy": "ansible-playbook playbook.yml --limit liva --tags deploy",
-    "deploy:config": "ansible-playbook playbook.yml --limit liva --tags config",
-    "deploy:pm2": "ansible-playbook playbook.yml --limit liva --tags deploy_pm2",
-    "destroy:pm2": "ansible-playbook playbook.yml --limit liva --tags destroy_pm2",
+    "deploy": "ansible-playbook playbook.yml --limit liva --tags config,deploy_pm2",
+    "destroy": "ansible-playbook playbook.yml --limit liva --tags destroy_pm2",
     "lint:ansible": "ansible-playbook playbook.yml --syntax-check",
     "run:setup": "./scripts/run.sh"
   }
