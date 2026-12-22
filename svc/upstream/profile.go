@@ -103,8 +103,14 @@ type Profile struct {
 	ID                 string
 	Routing            route.Profile
 	CredentialProvider string
-	BaseURL            string
-	Endpoints          map[model.Format]string
+	// CredentialKinds lists the credential kinds this surface accepts. A
+	// routing family may split across profiles by kind (openai-api for an
+	// API key, openai-codex-oauth for OAuth); ResolveProfile picks the one
+	// whose list holds the resolved credential's kind, and rejects a kind no
+	// profile of the family lists before any request leaves the proxy.
+	CredentialKinds []authmodel.Kind
+	BaseURL         string
+	Endpoints       map[model.Format]string
 	// StreamEndpoints overrides Endpoints when the caller wants SSE. Only
 	// providers that split generation across two paths (Gemini's
 	// generateContent vs streamGenerateContent) need it; everyone else streams
@@ -171,6 +177,15 @@ func (p Profile) AllowsResponseHeader(name string) bool {
 // Catalog is an immutable registry of concrete upstream profiles.
 type Catalog struct {
 	profiles map[string]Profile
+	// byCredential maps a routing family plus credential kind to the one
+	// profile ID that serves it; NewCatalog rejects two claimants.
+	byCredential map[familyKind]string
+	families     map[string]struct{}
+}
+
+type familyKind struct {
+	family string
+	kind   authmodel.Kind
 }
 
 // NewCatalog validates and copies concrete provider profiles.
@@ -178,7 +193,11 @@ func NewCatalog(profiles []Profile) (*Catalog, error) {
 	if len(profiles) == 0 {
 		return nil, fmt.Errorf("upstream catalog: no profiles")
 	}
-	catalog := &Catalog{profiles: make(map[string]Profile, len(profiles))}
+	catalog := &Catalog{
+		profiles:     make(map[string]Profile, len(profiles)),
+		byCredential: make(map[familyKind]string),
+		families:     make(map[string]struct{}),
+	}
 	for index, source := range profiles {
 		profile, err := normalizeConcreteProfile(source)
 		if err != nil {
@@ -187,6 +206,16 @@ func NewCatalog(profiles []Profile) (*Catalog, error) {
 		if _, exists := catalog.profiles[profile.ID]; exists {
 			return nil, fmt.Errorf("upstream catalog: duplicate profile %q", profile.ID)
 		}
+		family := profile.Routing.ID
+		for _, kind := range profile.CredentialKinds {
+			key := familyKind{family: family, kind: kind}
+			if owner, exists := catalog.byCredential[key]; exists {
+				return nil, fmt.Errorf("upstream catalog: profiles %q and %q both accept %q credentials for family %q",
+					owner, profile.ID, kind, family)
+			}
+			catalog.byCredential[key] = profile.ID
+		}
+		catalog.families[family] = struct{}{}
 		catalog.profiles[profile.ID] = profile
 	}
 	return catalog, nil
@@ -255,36 +284,17 @@ func (c *Catalog) NewRouter() (*route.Router, error) {
 // ResolveProfile selects a concrete API profile and validates the target format.
 func (c *Catalog) ResolveProfile(providerFamily string, credentialKind authmodel.Kind, forcedTarget *model.Format) (Profile, model.Format, error) {
 	family := strings.ToLower(strings.TrimSpace(providerFamily))
-	profileID := family
-	switch family {
-	case "openai":
-		switch credentialKind {
-		case authmodel.KIND_API_KEY:
-			profileID = "openai-api"
-		case authmodel.KIND_OAUTH:
-			profileID = "openai-codex-oauth"
-		default:
-			return Profile{}, "", unsupportedCredentialError(family, credentialKind)
-		}
-	case "xai":
-		switch credentialKind {
-		case authmodel.KIND_API_KEY:
-			profileID = "xai"
-		case authmodel.KIND_OAUTH:
-			profileID = XAI_GROK_OAUTH_PROFILE_ID
-		default:
-			return Profile{}, "", unsupportedCredentialError(family, credentialKind)
-		}
+	if c == nil {
+		return Profile{}, "", unknownProviderError(providerFamily)
 	}
-	profile, ok := c.Lookup(profileID)
+	if _, ok := c.families[family]; !ok {
+		return Profile{}, "", unknownProviderError(providerFamily)
+	}
+	profileID, ok := c.byCredential[familyKind{family: family, kind: credentialKind}]
 	if !ok {
-		return Profile{}, "", &model.ProxyError{
-			Kind:    model.ERROR_UNKNOWN_MODEL,
-			Status:  http.StatusBadRequest,
-			Code:    "unknown_provider",
-			Message: fmt.Sprintf("unknown provider family %q", providerFamily),
-		}
+		return Profile{}, "", unsupportedCredentialError(family, credentialKind)
 	}
+	profile := cloneProfile(c.profiles[profileID])
 
 	target := profile.Preferred
 	if forcedTarget != nil {
@@ -310,6 +320,7 @@ func DefaultCatalog() (*Catalog, error) {
 			ID:                     "anthropic",
 			Routing:                route.Profile{ID: "anthropic", Qualifiers: []string{"anthropic"}, Prefixes: []string{"claude-"}},
 			CredentialProvider:     "anthropic",
+			CredentialKinds:        []authmodel.Kind{authmodel.KIND_API_KEY, authmodel.KIND_OAUTH},
 			BaseURL:                sdkanthropic.DefaultBaseURL,
 			Endpoints:              map[model.Format]string{model.FORMAT_ANTHROPIC_MESSAGES: sdkanthropic.PATH_MESSAGES},
 			Preferred:              model.FORMAT_ANTHROPIC_MESSAGES,
@@ -326,6 +337,7 @@ func DefaultCatalog() (*Catalog, error) {
 			ID:                 "minimax",
 			Routing:            route.Profile{ID: "minimax", Qualifiers: []string{"minimax"}, ExactModels: []string{"MiniMax-Text-01"}, Prefixes: []string{"minimax-"}},
 			CredentialProvider: "minimax",
+			CredentialKinds:    []authmodel.Kind{authmodel.KIND_API_KEY},
 			BaseURL:            sdkminimax.DefaultBaseURL,
 			// MiniMax fronts an Anthropic-Messages-compatible surface, so the
 			// path is Anthropic's, not one of its own.
@@ -344,6 +356,7 @@ func DefaultCatalog() (*Catalog, error) {
 			ID:                 "openai-api",
 			Routing:            route.Profile{ID: "openai", Qualifiers: []string{"openai", "openai-chat"}, Prefixes: []string{"gpt-", "o1-", "o3-"}},
 			CredentialProvider: "openai",
+			CredentialKinds:    []authmodel.Kind{authmodel.KIND_API_KEY},
 			BaseURL:            OPENAI_API_BASE_URL,
 			Endpoints: map[model.Format]string{
 				model.FORMAT_OPENAI_RESPONSES: OPENAI_PATH_RESPONSES,
@@ -364,6 +377,7 @@ func DefaultCatalog() (*Catalog, error) {
 			ID:                             "openai-codex-oauth",
 			Routing:                        route.Profile{ID: "openai", Qualifiers: []string{"openai", "openai-chat"}, Prefixes: []string{"gpt-", "o1-", "o3-"}},
 			CredentialProvider:             "openai",
+			CredentialKinds:                []authmodel.Kind{authmodel.KIND_OAUTH},
 			BaseURL:                        sdkcodex.DefaultBaseURL,
 			Endpoints:                      map[model.Format]string{model.FORMAT_OPENAI_RESPONSES: sdkcodex.PATH_RESPONSES},
 			Preferred:                      model.FORMAT_OPENAI_RESPONSES,
@@ -379,6 +393,7 @@ func DefaultCatalog() (*Catalog, error) {
 			ID:                      "xai",
 			Routing:                 xaiRouting,
 			CredentialProvider:      "xai",
+			CredentialKinds:         []authmodel.Kind{authmodel.KIND_API_KEY},
 			BaseURL:                 sdkgrok.APIBaseURL,
 			ImageGenerationBaseURL:  sdkgrok.IMAGE_BASE_URL,
 			ImageGenerationEndpoint: sdkgrok.IMAGE_PATH,
@@ -399,6 +414,7 @@ func DefaultCatalog() (*Catalog, error) {
 			ID:                      XAI_GROK_OAUTH_PROFILE_ID,
 			Routing:                 xaiRouting,
 			CredentialProvider:      "xai",
+			CredentialKinds:         []authmodel.Kind{authmodel.KIND_OAUTH},
 			BaseURL:                 sdkgrok.OAuthBaseURL,
 			ImageGenerationBaseURL:  sdkgrok.IMAGE_BASE_URL,
 			ImageGenerationEndpoint: sdkgrok.IMAGE_PATH,
@@ -447,6 +463,7 @@ func DefaultCatalog() (*Catalog, error) {
 				},
 			},
 			CredentialProvider:     ANTIGRAVITY_PROFILE_ID,
+			CredentialKinds:        []authmodel.Kind{authmodel.KIND_OAUTH},
 			BaseURL:                ag.FallbackBaseURL,
 			Endpoints:              map[model.Format]string{model.FORMAT_ANTIGRAVITY: ag.PATH_GENERATE},
 			StreamEndpoints:        map[model.Format]string{model.FORMAT_ANTIGRAVITY: ag.PATH_STREAM},
@@ -473,6 +490,7 @@ func DefaultCatalog() (*Catalog, error) {
 			ID:                 "google",
 			Routing:            route.Profile{ID: "google", Qualifiers: []string{"google", "google-chat"}, Prefixes: []string{"gemini-", "gemma-", "imagen-"}},
 			CredentialProvider: "google",
+			CredentialKinds:    []authmodel.Kind{authmodel.KIND_API_KEY},
 			BaseURL:            sdkgoogle.DefaultBaseURL,
 			Endpoints:          map[model.Format]string{model.FORMAT_OPENAI_CHAT: OPENAI_COMPAT_PATH_CHAT},
 			Preferred:          model.FORMAT_OPENAI_CHAT,
@@ -717,9 +735,25 @@ func normalizeConcreteProfile(source Profile) (Profile, error) {
 	if strings.TrimSpace(profile.Routing.ID) == "" {
 		return Profile{}, fmt.Errorf("profile %q routing family is blank", profile.ID)
 	}
+	profile.Routing.ID = strings.ToLower(strings.TrimSpace(profile.Routing.ID))
 	profile.CredentialProvider = strings.ToLower(strings.TrimSpace(profile.CredentialProvider))
 	if profile.CredentialProvider == "" {
 		return Profile{}, fmt.Errorf("profile %q credential provider is blank", profile.ID)
+	}
+	if len(profile.CredentialKinds) == 0 {
+		return Profile{}, fmt.Errorf("profile %q accepts no credential kinds", profile.ID)
+	}
+	seenKinds := make(map[authmodel.Kind]struct{}, len(profile.CredentialKinds))
+	for _, kind := range profile.CredentialKinds {
+		switch kind {
+		case authmodel.KIND_API_KEY, authmodel.KIND_OAUTH, authmodel.KIND_SERVICE_ACCOUNT:
+		default:
+			return Profile{}, fmt.Errorf("profile %q has unknown credential kind %q", profile.ID, kind)
+		}
+		if _, exists := seenKinds[kind]; exists {
+			return Profile{}, fmt.Errorf("profile %q lists credential kind %q twice", profile.ID, kind)
+		}
+		seenKinds[kind] = struct{}{}
 	}
 	if !profile.Preferred.Valid() {
 		return Profile{}, fmt.Errorf("profile %q preferred format %q is invalid", profile.ID, profile.Preferred)
@@ -745,6 +779,7 @@ func cloneProfile(source Profile) Profile {
 	profile.Routing.Qualifiers = slices.Clone(source.Routing.Qualifiers)
 	profile.Routing.ExactModels = slices.Clone(source.Routing.ExactModels)
 	profile.Routing.Prefixes = slices.Clone(source.Routing.Prefixes)
+	profile.CredentialKinds = slices.Clone(source.CredentialKinds)
 	profile.Endpoints = make(map[model.Format]string, len(source.Endpoints))
 	for format, endpoint := range source.Endpoints {
 		profile.Endpoints[format] = endpoint
@@ -822,6 +857,15 @@ func unsupportedFormatError(profileID string, format model.Format) error {
 		Status:  http.StatusBadRequest,
 		Code:    "unsupported_format",
 		Message: fmt.Sprintf("profile %q does not support format %q", profileID, format),
+	}
+}
+
+func unknownProviderError(providerFamily string) error {
+	return &model.ProxyError{
+		Kind:    model.ERROR_UNKNOWN_MODEL,
+		Status:  http.StatusBadRequest,
+		Code:    "unknown_provider",
+		Message: fmt.Sprintf("unknown provider family %q", providerFamily),
 	}
 }
 

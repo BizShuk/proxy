@@ -115,6 +115,13 @@ func TestCatalogResolveProfile(t *testing.T) {
 		{name: "xAI OAuth supports Chat", family: "xai", kind: authmodel.KIND_OAUTH, forced: profileFormatPtr(model.FORMAT_OPENAI_CHAT), wantID: "xai-grok-oauth", wantTarget: model.FORMAT_OPENAI_CHAT},
 		{name: "xAI OAuth supports Messages", family: "xai", kind: authmodel.KIND_OAUTH, forced: profileFormatPtr(model.FORMAT_ANTHROPIC_MESSAGES), wantID: "xai-grok-oauth", wantTarget: model.FORMAT_ANTHROPIC_MESSAGES},
 		{name: "unknown family", family: "unknown", kind: authmodel.KIND_API_KEY, wantErrorKind: model.ERROR_UNKNOWN_MODEL},
+		{name: "Anthropic API key", family: "anthropic", kind: authmodel.KIND_API_KEY, wantID: "anthropic", wantTarget: model.FORMAT_ANTHROPIC_MESSAGES},
+		{name: "Anthropic OAuth", family: "anthropic", kind: authmodel.KIND_OAUTH, wantID: "anthropic", wantTarget: model.FORMAT_ANTHROPIC_MESSAGES},
+		{name: "Anthropic rejects service account", family: "anthropic", kind: authmodel.KIND_SERVICE_ACCOUNT, wantErrorKind: model.ERROR_AUTH},
+		{name: "MiniMax rejects OAuth", family: "minimax", kind: authmodel.KIND_OAUTH, wantErrorKind: model.ERROR_AUTH},
+		{name: "Antigravity rejects API key", family: "antigravity", kind: authmodel.KIND_API_KEY, wantErrorKind: model.ERROR_AUTH},
+		{name: "Google rejects OAuth", family: "google", kind: authmodel.KIND_OAUTH, wantErrorKind: model.ERROR_AUTH},
+		{name: "OpenAI rejects service account", family: "openai", kind: authmodel.KIND_SERVICE_ACCOUNT, wantErrorKind: model.ERROR_AUTH},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -503,14 +510,14 @@ func TestCatalogAdvertisedModelsAreDeterministicAndUnique(t *testing.T) {
 	catalog, err := NewCatalog([]Profile{
 		{
 			ID: "b", Routing: route.Profile{ID: "b", Qualifiers: []string{"b"}},
-			CredentialProvider: "b", BaseURL: "https://b.example.com",
+			CredentialProvider: "b", CredentialKinds: []authmodel.Kind{authmodel.KIND_API_KEY}, BaseURL: "https://b.example.com",
 			Endpoints: map[model.Format]string{model.FORMAT_OPENAI_CHAT: "/v1/chat/completions"},
 			Preferred: model.FORMAT_OPENAI_CHAT, NormalizeRequest: preserveRequest,
 			AdvertisedModels: []string{"shared", "z-model"},
 		},
 		{
 			ID: "a", Routing: route.Profile{ID: "a", Qualifiers: []string{"a"}},
-			CredentialProvider: "a", BaseURL: "https://a.example.com",
+			CredentialProvider: "a", CredentialKinds: []authmodel.Kind{authmodel.KIND_API_KEY}, BaseURL: "https://a.example.com",
 			Endpoints: map[model.Format]string{model.FORMAT_OPENAI_CHAT: "/v1/chat/completions"},
 			Preferred: model.FORMAT_OPENAI_CHAT, NormalizeRequest: preserveRequest,
 			AdvertisedModels: []string{"a-model", "shared"},
@@ -519,6 +526,44 @@ func TestCatalogAdvertisedModelsAreDeterministicAndUnique(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, []string{"a-model", "shared", "z-model"}, catalog.AdvertisedModels())
+}
+
+func TestNewCatalogValidatesCredentialKinds(t *testing.T) {
+	base := func(id string, kinds ...authmodel.Kind) Profile {
+		return Profile{
+			ID: id, Routing: route.Profile{ID: "fam", Qualifiers: []string{id}},
+			CredentialProvider: "fam", CredentialKinds: kinds, BaseURL: "https://fam.example.com",
+			Endpoints: map[model.Format]string{model.FORMAT_OPENAI_CHAT: "/v1/chat/completions"},
+			Preferred: model.FORMAT_OPENAI_CHAT, NormalizeRequest: preserveRequest,
+		}
+	}
+	tests := []struct {
+		name     string
+		profiles []Profile
+		wantErr  string
+	}{
+		{name: "no kinds", profiles: []Profile{base("a")}, wantErr: "accepts no credential kinds"},
+		{name: "unknown kind", profiles: []Profile{base("a", authmodel.Kind("cookie"))}, wantErr: "unknown credential kind"},
+		{name: "kind listed twice", profiles: []Profile{base("a", authmodel.KIND_OAUTH, authmodel.KIND_OAUTH)}, wantErr: "twice"},
+		{
+			name:     "two profiles claim one family kind",
+			profiles: []Profile{base("a", authmodel.KIND_API_KEY), base("b", authmodel.KIND_API_KEY, authmodel.KIND_OAUTH)},
+			wantErr:  "both accept",
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := NewCatalog(tc.profiles)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tc.wantErr)
+		})
+	}
+
+	catalog, err := NewCatalog([]Profile{base("a", authmodel.KIND_API_KEY), base("b", authmodel.KIND_OAUTH)})
+	require.NoError(t, err)
+	profile, _, err := catalog.ResolveProfile("FAM", authmodel.KIND_OAUTH, nil)
+	require.NoError(t, err)
+	assert.Equal(t, "b", profile.ID)
 }
 
 func profileFormatPtr(value model.Format) *model.Format {
