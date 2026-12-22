@@ -528,6 +528,39 @@ func TestCatalogAdvertisedModelsAreDeterministicAndUnique(t *testing.T) {
 	assert.Equal(t, []string{"a-model", "shared", "z-model"}, catalog.AdvertisedModels())
 }
 
+func TestCatalogTargets(t *testing.T) {
+	catalog, err := DefaultCatalog()
+	require.NoError(t, err)
+
+	tests := []struct {
+		name          string
+		family        string
+		forced        *model.Format
+		want          []model.Format
+		wantErrorCode string
+	}{
+		{name: "OpenAI profiles share Responses", family: "openai", want: []model.Format{model.FORMAT_OPENAI_RESPONSES}},
+		{name: "OpenAI forced Chat served by API profile", family: "openai", forced: profileFormatPtr(model.FORMAT_OPENAI_CHAT), want: []model.Format{model.FORMAT_OPENAI_CHAT}},
+		{name: "xAI forced Messages served by OAuth profile", family: "xai", forced: profileFormatPtr(model.FORMAT_ANTHROPIC_MESSAGES), want: []model.Format{model.FORMAT_ANTHROPIC_MESSAGES}},
+		{name: "Antigravity is provider-only", family: "antigravity", want: []model.Format{model.FORMAT_ANTIGRAVITY}},
+		{name: "Anthropic has no Chat endpoint", family: "anthropic", forced: profileFormatPtr(model.FORMAT_OPENAI_CHAT), wantErrorCode: "unsupported_format"},
+		{name: "unknown family", family: "unknown", wantErrorCode: "unknown_provider"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := catalog.Targets(tc.family, tc.forced)
+			if tc.wantErrorCode != "" {
+				var proxyErr *model.ProxyError
+				require.ErrorAs(t, err, &proxyErr)
+				assert.Equal(t, tc.wantErrorCode, proxyErr.Code)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}
+
 func TestNewCatalogValidatesCredentialKinds(t *testing.T) {
 	base := func(id string, kinds ...authmodel.Kind) Profile {
 		return Profile{

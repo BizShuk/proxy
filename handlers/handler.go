@@ -110,6 +110,15 @@ func (h *Handler) Handle(format model.Format) gin.HandlerFunc {
 			h.writeError(c, format, err)
 			return
 		}
+		// Reject what no credential kind could serve before resolving one:
+		// resolution may refresh an OAuth token, and a refresh failure would
+		// otherwise mask the real cause.
+		if err := h.checkFamilyServes(format, routed); err != nil {
+			code, kind, msg := debugErrorInfo(err)
+			h.emitDebugFailure(c.Request.Context(), requestID, routed.Model, "", format, "", code, kind, msg, body)
+			h.writeError(c, format, err)
+			return
+		}
 		credential, err := h.credentials.Resolve(c.Request.Context(), routed.ProviderID)
 		if err != nil {
 			code, kind, msg := debugErrorInfo(err)
@@ -139,10 +148,7 @@ func (h *Handler) Handle(format model.Format) gin.HandlerFunc {
 		)
 		pair, ok := h.registry.Lookup(format, targetFormat)
 		if !ok {
-			pe := &model.ProxyError{
-				Kind: model.ERROR_UNSUPPORTED_FEATURE, Status: http.StatusUnprocessableEntity,
-				Code: "transform_unavailable", Message: "requested protocol transform is unavailable",
-			}
+			pe := transformUnavailableError()
 			h.emitDebugFailure(c.Request.Context(), requestID, routed.Model, "", format, "", pe.Code, string(pe.Kind), pe.Message, body)
 			h.writeError(c, format, pe)
 			return
@@ -226,6 +232,29 @@ func (h *Handler) Handle(format model.Format) gin.HandlerFunc {
 			return
 		}
 		h.handleNonStream(c, format, targetFormat, profile, pair, exchange, response)
+	}
+}
+
+// checkFamilyServes reports whether any profile of the routed family could
+// take this request: it must have an endpoint for the target and a transform
+// from the source format to it.
+func (h *Handler) checkFamilyServes(source model.Format, routed route.Route) error {
+	targets, err := h.catalog.Targets(routed.ProviderID, routed.ForcedTarget)
+	if err != nil {
+		return err
+	}
+	for _, target := range targets {
+		if _, ok := h.registry.Lookup(source, target); ok {
+			return nil
+		}
+	}
+	return transformUnavailableError()
+}
+
+func transformUnavailableError() *model.ProxyError {
+	return &model.ProxyError{
+		Kind: model.ERROR_UNSUPPORTED_FEATURE, Status: http.StatusUnprocessableEntity,
+		Code: "transform_unavailable", Message: "requested protocol transform is unavailable",
 	}
 }
 

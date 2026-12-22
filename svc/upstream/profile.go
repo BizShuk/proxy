@@ -281,6 +281,44 @@ func (c *Catalog) NewRouter() (*route.Router, error) {
 	return route.NewRouter(profiles)
 }
 
+// Targets lists, sorted and without repeats, the target formats the family's
+// profiles could serve for one request: the forced target when a profile has
+// an endpoint for it, otherwise each profile's preferred format. It needs no
+// credential, so a caller can reject a request no credential kind could serve
+// before resolving (and possibly refreshing) one; ResolveProfile still makes
+// the final choice once the kind is known.
+func (c *Catalog) Targets(providerFamily string, forcedTarget *model.Format) ([]model.Format, error) {
+	family := strings.ToLower(strings.TrimSpace(providerFamily))
+	if c == nil {
+		return nil, unknownProviderError(providerFamily)
+	}
+	if _, ok := c.families[family]; !ok {
+		return nil, unknownProviderError(providerFamily)
+	}
+	seen := make(map[model.Format]struct{})
+	for _, profile := range c.profiles {
+		if profile.Routing.ID != family {
+			continue
+		}
+		target := profile.Preferred
+		if forcedTarget != nil {
+			target = *forcedTarget
+		}
+		if _, ok := profile.Endpoints[target]; ok {
+			seen[target] = struct{}{}
+		}
+	}
+	if len(seen) == 0 {
+		return nil, unsupportedFormatError(family, *forcedTarget)
+	}
+	targets := make([]model.Format, 0, len(seen))
+	for target := range seen {
+		targets = append(targets, target)
+	}
+	slices.Sort(targets)
+	return targets, nil
+}
+
 // ResolveProfile selects a concrete API profile and validates the target format.
 func (c *Catalog) ResolveProfile(providerFamily string, credentialKind authmodel.Kind, forcedTarget *model.Format) (Profile, model.Format, error) {
 	family := strings.ToLower(strings.TrimSpace(providerFamily))

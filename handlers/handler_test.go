@@ -703,6 +703,44 @@ func TestHandlerRejectsUnsupportedProviderCapabilityBeforeUpstream(t *testing.T)
 	}
 }
 
+func TestHandlerRejectsUnservableFormatBeforeCredentialResolution(t *testing.T) {
+	// The store is empty, so reaching credential resolution would answer
+	// credential_unavailable; a request no profile of the family can take
+	// must be rejected for its real cause first.
+	handler, err := NewHandler(newHandlerDeps(t, nil))
+	require.NoError(t, err)
+	router := gin.New()
+	router.POST("/chat", handler.Handle(model.FORMAT_OPENAI_CHAT))
+	router.POST("/messages", handler.Handle(model.FORMAT_ANTHROPIC_MESSAGES))
+
+	tests := []struct {
+		name     string
+		path     string
+		body     string
+		wantCode int
+		wantBody string
+	}{
+		{
+			name: "openai-chat to antigravity has no transform", path: "/chat",
+			body:     `{"model":"antigravity/gemini-3.1-pro-high","messages":[{"role":"user","content":"hi"}]}`,
+			wantCode: http.StatusUnprocessableEntity, wantBody: "transform_unavailable",
+		},
+		{
+			name: "servable request still reaches credential resolution", path: "/messages",
+			body:     `{"model":"claude-sonnet-4-6","max_tokens":16,"messages":[{"role":"user","content":"hi"}]}`,
+			wantCode: http.StatusServiceUnavailable, wantBody: "credential",
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			response := httptest.NewRecorder()
+			router.ServeHTTP(response, httptest.NewRequest(http.MethodPost, tc.path, strings.NewReader(tc.body)))
+			assert.Equal(t, tc.wantCode, response.Code, response.Body.String())
+			assert.Contains(t, response.Body.String(), tc.wantBody)
+		})
+	}
+}
+
 func TestHandlerCancelsUpstreamWithDownstreamContext(t *testing.T) {
 	started := make(chan struct{})
 	canceled := make(chan struct{})
