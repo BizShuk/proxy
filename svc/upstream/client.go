@@ -158,6 +158,9 @@ func (c *Client) GenerateImage(
 
 	imageProfile := profile
 	imageProfile.BaseURL = profile.ImageGenerationBaseURL
+	if profile.ImageAuthScheme != "" {
+		imageProfile.AuthScheme = profile.ImageAuthScheme
+	}
 	imageCredential := *cred
 	if imageCredential.Kind == authmodel.KIND_OAUTH {
 		imageCredential.BaseURL = ""

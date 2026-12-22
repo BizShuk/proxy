@@ -114,8 +114,12 @@ type Profile struct {
 	ImageGenerationEndpoint string
 	ImageEditBaseURL        string
 	ImageEditEndpoint       string
-	Preferred               model.Format
-	AuthScheme              AuthScheme
+	// ImageAuthScheme overrides AuthScheme on the image surface. MiniMax is
+	// the reason it exists: its Anthropic surface reads x-api-key, but its
+	// image API reads only Authorization. Empty means the same scheme.
+	ImageAuthScheme AuthScheme
+	Preferred       model.Format
+	AuthScheme      AuthScheme
 	// OAuthScheme overrides AuthScheme when the resolved credential is an
 	// OAuth one. Anthropic is the reason it exists: the same endpoint reads
 	// an API key from x-api-key but an access token from Authorization.
@@ -325,13 +329,16 @@ func DefaultCatalog() (*Catalog, error) {
 			BaseURL:            sdkminimax.DefaultBaseURL,
 			// MiniMax fronts an Anthropic-Messages-compatible surface, so the
 			// path is Anthropic's, not one of its own.
-			Endpoints:              map[model.Format]string{model.FORMAT_ANTHROPIC_MESSAGES: sdkanthropic.PATH_MESSAGES},
-			Preferred:              model.FORMAT_ANTHROPIC_MESSAGES,
-			AuthScheme:             AUTH_X_API_KEY,
-			AllowedRequestHeaders:  slices.Clone(defaultRequestHeaders),
-			AllowedResponseHeaders: slices.Clone(defaultResponseHeaders),
-			AdvertisedModels:       []string{"MiniMax-Text-01", "minimax-"},
-			NormalizeRequest:       preserveRequest,
+			Endpoints:               map[model.Format]string{model.FORMAT_ANTHROPIC_MESSAGES: sdkanthropic.PATH_MESSAGES},
+			ImageGenerationBaseURL:  sdkminimax.DefaultSpeechBaseURL,
+			ImageGenerationEndpoint: OPENAI_PATH_IMAGE_GENERATE,
+			ImageAuthScheme:         AUTH_BEARER,
+			Preferred:               model.FORMAT_ANTHROPIC_MESSAGES,
+			AuthScheme:              AUTH_X_API_KEY,
+			AllowedRequestHeaders:   slices.Clone(defaultRequestHeaders),
+			AllowedResponseHeaders:  slices.Clone(defaultResponseHeaders),
+			AdvertisedModels:        []string{"MiniMax-Text-01", "minimax-"},
+			NormalizeRequest:        preserveRequest,
 		},
 		{
 			ID:                 "openai-api",

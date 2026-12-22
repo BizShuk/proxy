@@ -33,8 +33,10 @@ func TestDefaultCatalogCapabilities(t *testing.T) {
 		},
 		{
 			id: "minimax", preferred: model.FORMAT_ANTHROPIC_MESSAGES,
-			baseURL:   "https://api.minimax.io/anthropic",
-			endpoints: map[model.Format]string{model.FORMAT_ANTHROPIC_MESSAGES: "/v1/messages"},
+			baseURL:                 "https://api.minimax.io/anthropic",
+			endpoints:               map[model.Format]string{model.FORMAT_ANTHROPIC_MESSAGES: "/v1/messages"},
+			imageGenerationBaseURL:  "https://api.minimax.io",
+			imageGenerationEndpoint: "/v1/images/generations",
 		},
 		{
 			id: "openai-api", preferred: model.FORMAT_OPENAI_RESPONSES,

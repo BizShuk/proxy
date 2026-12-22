@@ -15,8 +15,9 @@ import (
 )
 
 const (
-	XAI_PROVIDER_FAMILY    = "xai"
-	OPENAI_PROVIDER_FAMILY = "openai"
+	XAI_PROVIDER_FAMILY     = "xai"
+	OPENAI_PROVIDER_FAMILY  = "openai"
+	MINIMAX_PROVIDER_FAMILY = "minimax"
 )
 
 type imageGenerationRequestMetadata struct {
@@ -117,6 +118,9 @@ func imageProviderFamily(modelName string) string {
 	normalized := strings.ToLower(strings.TrimSpace(modelName))
 	if strings.HasPrefix(normalized, "gpt-image-") || strings.HasPrefix(normalized, "dall-e-") {
 		return OPENAI_PROVIDER_FAMILY
+	}
+	if strings.HasPrefix(normalized, "minimax-") {
+		return MINIMAX_PROVIDER_FAMILY
 	}
 	return XAI_PROVIDER_FAMILY
 }

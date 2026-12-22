@@ -2,7 +2,7 @@
 
 `proxy` 是一個通用的 LLM API 轉譯代理伺服器。它在客戶端 CLI (例如 Claude Code、Codex CLI) 與上游 LLM 提供者 (Anthropic、OpenAI、xAI、Google Gemini、MiniMax、Codex OAuth、Antigravity、Ollama) 之間居中：接收一種協定格式 (Anthropic Messages / OpenAI Chat Completions / OpenAI Responses)、依模型名稱路由到對應上游、把請求翻譯成上游原生協定 (含必要的 header/auth 規範化)、回程再翻譯回客戶端期待的格式 (含 SSE 串流)。
 
-它同時具備`多帳號 OAuth 登入狀態的代理轉發`能力：`auth login --provider X` 寫入的憑證由 `proxy` 在每次請求時讀取、過期自動換發，並依 credentials 自動選擇 api-key 或 OAuth 模式。xAI API key 的 inference 維持走公開 `api.x.ai`；xAI OAuth inference 則依 [`xai-org/grok-build`](https://github.com/xai-org/grok-build/tree/b41c75a578f98bddbd326ab02cd53618451d97ee) contract 走 `cli-chat-proxy.grok.com`，支援 Responses、Chat Completions、Messages 三種上游協定。圖片生成可依 model 選擇 OpenAI Image API 或 xAI Imagine；OpenAI-compatible Image Edit 則由 `/v1/images/edits` 轉送 multipart personal image 與 styling prompt。內附的 [`proxy-imagegen` plugin](plugins/proxy-imagegen) 會把圖片 API 暴露成 `MCP` 工具，供 Codex 與 Claude Code 直接產圖、顯示圖片並取得專案內的檔案路徑。
+它同時具備`多帳號 OAuth 登入狀態的代理轉發`能力：`auth login --provider X` 寫入的憑證由 `proxy` 在每次請求時讀取、過期自動換發，並依 credentials 自動選擇 api-key 或 OAuth 模式。xAI API key 的 inference 維持走公開 `api.x.ai`；xAI OAuth inference 則依 [`xai-org/grok-build`](https://github.com/xai-org/grok-build/tree/b41c75a578f98bddbd326ab02cd53618451d97ee) contract 走 `cli-chat-proxy.grok.com`，支援 Responses、Chat Completions、Messages 三種上游協定。圖片生成可依 model 選擇 OpenAI Image API、MiniMax H3 或 xAI Imagine；OpenAI-compatible Image Edit 則由 `/v1/images/edits` 轉送 multipart personal image 與 styling prompt。內附的 [`proxy-imagegen` plugin](plugins/proxy-imagegen) 會把圖片 API 暴露成 `MCP` 工具，供 Codex 與 Claude Code 直接產圖、顯示圖片並取得專案內的檔案路徑。
 
 ---
 
@@ -66,8 +66,8 @@
 
 `領域流程 (Domain Flow):`
 
-1. 啟動時 `DefaultCatalog()` 載入 7 個 `Profile` (anthropic / minimax / openai-api / openai-codex-oauth / xai / xai-grok-oauth / google)，每個含 endpoint map、auth scheme、header allowlist、`AdvertisedModels`、選填的 `NormalizeRequest`；`openai-api`、`xai` 與 `xai-grok-oauth` 另宣告圖片 endpoint，其中 `openai-api` 同時宣告 Image Edit endpoint
-2. `Client.do(...)` 依 profile + credential 構造 HTTP request、套用 allowlist 過濾 header、注入 `x-api-key` / `Authorization`、必要時加 `anthropic-version` / Codex headers / Grok OAuth headers；`Client.GenerateImage(...)` 與 `Client.EditImage(...)` 分別依 image profile 把 JSON 或 multipart bearer request 送到 OpenAI Image API 或 xAI Imagine
+1. 啟動時 `DefaultCatalog()` 載入 7 個 `Profile` (anthropic / minimax / openai-api / openai-codex-oauth / xai / xai-grok-oauth / google)，每個含 endpoint map、auth scheme、header allowlist、`AdvertisedModels`、選填的 `NormalizeRequest`；`openai-api`、`minimax`、`xai` 與 `xai-grok-oauth` 另宣告圖片 endpoint，其中 `openai-api` 同時宣告 Image Edit endpoint
+2. `Client.do(...)` 依 profile + credential 構造 HTTP request、套用 allowlist 過濾 header、注入 `x-api-key` / `Authorization`、必要時加 `anthropic-version` / Codex headers / Grok OAuth headers；`Client.GenerateImage(...)` 與 `Client.EditImage(...)` 分別依 image profile 把 JSON 或 multipart bearer request 送到 OpenAI Image API、MiniMax H3 或 xAI Imagine
 3. `Profile.NormalizeRequest(envelope)` 在轉譯完成後執行：例如 `normalizeCodexRequest` 把 `instructions` 從 system/developer 訊息裡 lift 出來、刪除 `max_output_tokens`、強制 `stream: true`；API-key `normalizeXAIRequest` 拒絕非 function 類型 tool；OAuth `normalizeXAIGrokOAuthRequest` 則保留 `x_search` 等 xAI raw tools，並依協定補齊 Grok defaults
 4. `Dispatcher.Lookup(family)` 提供 `/v1/models` 端點的 `AdvertisedModels` 來源
 

@@ -182,6 +182,37 @@ func TestClientGenerateImageUsesOpenAIImageAPIWithoutGrokHeaders(t *testing.T) {
 	assert.Empty(t, got.Get("x-grok-model-override"))
 }
 
+func TestClientGenerateImageUsesMiniMaxBearerOnImageSurface(t *testing.T) {
+	var got http.Header
+	var gotPath string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Header.Clone()
+		gotPath = r.URL.Path
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"data":[{"b64_json":"aW1hZ2U="}]}`)
+	}))
+	defer server.Close()
+
+	profile := defaultProfile(t, "minimax")
+	assert.Equal(t, AUTH_X_API_KEY, profile.AuthScheme, "messages surface keeps x-api-key")
+	profile.ImageGenerationBaseURL = server.URL
+	client, err := NewClient(server.Client(), timeoutConfig())
+	require.NoError(t, err)
+
+	response, err := client.GenerateImage(context.Background(), profile, &authmodel.Credential{
+		Provider: "minimax", Kind: authmodel.KIND_API_KEY, APIKey: "minimax-api-key",
+	}, model.RequestEnvelope{
+		Model: "MiniMax-H3-Image",
+		Body:  []byte(`{"model":"MiniMax-H3-Image","prompt":"a space cat"}`),
+	})
+	require.NoError(t, err)
+	defer response.Body.Close()
+
+	assert.Equal(t, "/v1/images/generations", gotPath)
+	assert.Equal(t, "Bearer minimax-api-key", got.Get("Authorization"))
+	assert.Empty(t, got.Get("x-api-key"))
+}
+
 func TestClientGenerateImageRejectsUnavailableClient(t *testing.T) {
 	profile := defaultProfile(t, "xai")
 	credential := &authmodel.Credential{

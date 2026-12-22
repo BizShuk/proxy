@@ -123,6 +123,40 @@ func TestHandleImageGenerationsOpenAIAPIKeyRoundTrip(t *testing.T) {
 	assert.JSONEq(t, `{"created":1720000000,"data":[{"b64_json":"aW1hZ2U="}]}`, response.Body.String())
 }
 
+func TestHandleImageGenerationsMiniMaxAPIKeyRoundTrip(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	var gotPath string
+	var gotHeaders http.Header
+	imageAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
+		gotHeaders = r.Header.Clone()
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"created":1720000000,"data":[{"url":"https://example.test/a.jpeg"}]}`)
+	}))
+	defer imageAPI.Close()
+
+	credential := &authmodel.Credential{
+		Provider: "minimax", Kind: authmodel.KIND_API_KEY, APIKey: "minimax-api-key",
+	}
+	handler := newImageHandlerForCredential(t, credential, imageAPI.Client(), imageAPI.URL)
+	router := gin.New()
+	router.POST("/v1/images/generations", handler.HandleImageGenerations())
+
+	request := httptest.NewRequest(
+		http.MethodPost,
+		"/v1/images/generations",
+		bytes.NewBufferString(`{"model":"MiniMax-H3-Image","prompt":"a space cat","aspect_ratio":"4:5"}`),
+	)
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+
+	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+	assert.Equal(t, "/v1/images/generations", gotPath)
+	assert.Equal(t, "Bearer minimax-api-key", gotHeaders.Get("Authorization"))
+	assert.Empty(t, gotHeaders.Get("x-api-key"))
+	assert.JSONEq(t, `{"created":1720000000,"data":[{"url":"https://example.test/a.jpeg"}]}`, response.Body.String())
+}
+
 func TestHandleImageGenerationsRejectsInvalidRequestBeforeUpstream(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	var upstreamCalls atomic.Int32
@@ -180,8 +214,8 @@ func newImageHandlerForCredential(
 	registry, err := transform.NewDefaultRegistry()
 	require.NoError(t, err)
 
-	imageProfiles := make([]upstream.Profile, 0, 3)
-	for _, profileID := range []string{"openai-api", "xai", upstream.XAI_GROK_OAUTH_PROFILE_ID} {
+	imageProfiles := make([]upstream.Profile, 0, 4)
+	for _, profileID := range []string{"openai-api", "xai", upstream.XAI_GROK_OAUTH_PROFILE_ID, "minimax"} {
 		profile, ok := defaultCatalog.Lookup(profileID)
 		require.True(t, ok)
 		profile.ImageGenerationBaseURL = imageBaseURL

@@ -25,6 +25,9 @@ func TestOptionsCommandListsCodexBeforeGrokImageModels(t *testing.T) {
 	require.NotEqual(t, -1, codexIndex)
 	require.NotEqual(t, -1, openAIImageIndex)
 	require.NotEqual(t, -1, grokImageIndex)
+	minimaxImageIndex := strings.Index(text, "MiniMax image-generation models:")
+	require.NotEqual(t, -1, minimaxImageIndex)
+	assert.Less(t, grokImageIndex, minimaxImageIndex)
 	assert.Less(t, codexIndex, openAIImageIndex)
 	assert.Less(t, openAIImageIndex, grokImageIndex)
 
@@ -36,6 +39,7 @@ func TestOptionsCommandListsCodexBeforeGrokImageModels(t *testing.T) {
 		"gpt-5.6-luna",
 		"gpt-image-2",
 		"grok-imagine-image-quality",
+		"MiniMax-H3-Image",
 	} {
 		assert.Contains(t, text, "  "+model)
 	}

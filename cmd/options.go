@@ -5,6 +5,7 @@ import (
 	"io"
 
 	"github.com/bizshuk/agentsdk/provider/codex"
+	sdkminimax "github.com/bizshuk/agentsdk/provider/minimax"
 	"github.com/bizshuk/proxy/mcpimage"
 	"github.com/bizshuk/proxy/svc/upstream"
 	"github.com/spf13/cobra"
@@ -44,5 +45,9 @@ func writeModelOptions(w io.Writer) error {
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Grok image-generation models:")
 	fmt.Fprintf(w, "  %s\n", mcpimage.DEFAULT_MODEL)
+
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "MiniMax image-generation models:")
+	fmt.Fprintf(w, "  %s\n", sdkminimax.DefaultImageModel)
 	return nil
 }
