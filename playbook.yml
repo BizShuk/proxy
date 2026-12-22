@@ -1,16 +1,44 @@
 ---
-# proxy on liva: keep the checkout and config in sync.
-#   --tags deploy   git pull -> config sync
-#   --tags config   config sync only
-- name: Sync proxy checkout and config on liva
+# proxy on liva.
+#   --tags deploy        git pull -> config sync
+#   --tags config        config sync only
+#   --tags deploy_pm2    git pull -> config sync -> go install -> pm2 apply (start pm2_with)
+#   --tags destroy_pm2   pm2 apply --delete
+- name: Manage proxy on liva
   hosts: liva
   vars:
     service_name: proxy
     proxy_repo_dir: "{{ ansible_facts['env']['HOME'] }}/projects/tools/proxy"
+    proxy_go_bin: "{{ ansible_facts['env']['HOME'] }}/bin/go"
+    proxy_gobin: "{{ ansible_facts['env']['HOME'] }}/.local/go/bin"   # same dir as pm2, on the pm2 daemon PATH
+    pm2_dir: "{{ proxy_repo_dir }}"
+    pm2_with:
+      - Model Server LLM Proxy - Always
   roles:
     - role: git_sync
       vars:
         git_repo_dir: "{{ proxy_repo_dir }}"
-      tags: [deploy]
+      tags: [deploy, deploy_pm2]
     - role: config_sync
-      tags: [deploy, config]
+      tags: [deploy, config, deploy_pm2]
+  tasks:
+    - name: Install proxy binary into {{ proxy_gobin }}
+      ansible.builtin.command: "{{ proxy_go_bin }} install ."
+      args:
+        chdir: "{{ proxy_repo_dir }}"
+      environment:
+        GOBIN: "{{ proxy_gobin }}"
+      changed_when: true
+      tags: [deploy_pm2]
+
+    - name: Apply ecosystem.config.js, start pm2_with
+      ansible.builtin.import_role:
+        name: pm2
+        tasks_from: deploy
+      tags: [deploy_pm2]
+
+    - name: Delete ecosystem.config.js apps
+      ansible.builtin.import_role:
+        name: pm2
+        tasks_from: destroy
+      tags: [destroy_pm2]
