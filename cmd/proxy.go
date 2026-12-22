@@ -11,8 +11,8 @@ import (
 
 	gosdkcmd "github.com/bizshuk/gosdk/cmd"
 	gosdkconfig "github.com/bizshuk/gosdk/config"
-	"github.com/bizshuk/proxy/config/example"
 	pxconfig "github.com/bizshuk/proxy/config"
+	"github.com/bizshuk/proxy/config/example"
 	"github.com/bizshuk/proxy/handlers"
 	"github.com/spf13/cobra"
 )
