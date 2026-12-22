@@ -33,8 +33,8 @@
 `領域流程 (Domain Flow):`
 
 1. `Router.Resolve(format, modelName)` 檢查模型字串
-2. 若帶 `/` 形式 (`provider/model` 或 `provider-<format>/model`)，對應到 `qualifier` 並剝離前綴為 `routed_model`；`*-responses`、`*-chat`、`*-messages` 分別強制 target = `FORMAT_OPENAI_RESPONSES`、`FORMAT_OPENAI_CHAT`、`FORMAT_ANTHROPIC_MESSAGES`
-3. 否則依序比對 `ExactModels`、再比對 `Prefixes`，必須恰好命中一家，否則視為 `unknown_model`
+2. 若第一個 `/` 前是已知 `qualifier` (`provider/model` 或 `provider-<format>/model`)，剝離前綴並 trim 為 `routed_model`；`/` 前不是已知 qualifier 時，整個名稱 (例如 `z-uo/qwen2.5vl_tools:7b`) 落入下一步比對；`*-responses`、`*-chat`、`*-messages` 分別強制 target = `FORMAT_OPENAI_RESPONSES`、`FORMAT_OPENAI_CHAT`、`FORMAT_ANTHROPIC_MESSAGES`
+3. 否則以完整名稱依序比對 `ExactModels`、再比對 `Prefixes`，必須恰好命中一家，否則視為 `unknown_model`
 4. 結果傳給 `Catalog.ResolveProfile` 解析成具體 `Profile` (含 endpoint、auth scheme、header allowlist、normalizer)
 
 `核心實體 (Key Entities):` `route.Profile`, `Route`, `Router`, `Profile`, `Catalog`

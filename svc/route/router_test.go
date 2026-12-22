@@ -14,6 +14,7 @@ func TestRouterResolve(t *testing.T) {
 		{ID: "openai", Qualifiers: []string{"openai", "openai-chat"}, Prefixes: []string{"gpt-", "o1-", "o3-"}},
 		{ID: "xai", Qualifiers: []string{"xai", "xai-responses", "xai-chat", "xai-messages"}, Prefixes: []string{"grok-"}},
 		{ID: "minimax", Qualifiers: []string{"minimax"}, ExactModels: []string{"MiniMax-Text-01"}, Prefixes: []string{"minimax-"}},
+		{ID: "ollama", Qualifiers: []string{"ollama"}, ExactModels: []string{"z-uo/qwen2.5vl_tools:7b"}, Prefixes: []string{"meta-llama/"}},
 	})
 	require.NoError(t, err)
 
@@ -33,6 +34,12 @@ func TestRouterResolve(t *testing.T) {
 		{model: "claude-3-5-sonnet-latest", wantProvider: "anthropic", wantModel: "claude-3-5-sonnet-latest"},
 		{model: "MINIMAX-TEXT-01", wantProvider: "minimax", wantModel: "MINIMAX-TEXT-01"},
 		{model: "unknown-model", wantErr: true},
+		{model: "anthropic/ claude-sonnet-4-6 ", wantProvider: "anthropic", wantModel: "claude-sonnet-4-6"},
+		{model: "anthropic/  ", wantErr: true},
+		{model: "z-uo/qwen2.5vl_tools:7b", wantProvider: "ollama", wantModel: "z-uo/qwen2.5vl_tools:7b"},
+		{model: "meta-llama/Llama-3.3-70B", wantProvider: "ollama", wantModel: "meta-llama/Llama-3.3-70B"},
+		{model: "ollama/z-uo/qwen2.5vl_tools:7b", wantProvider: "ollama", wantModel: "z-uo/qwen2.5vl_tools:7b"},
+		{model: "nobody/model", wantErr: true},
 	}
 	for _, tc := range tests {
 		t.Run(tc.model, func(t *testing.T) {

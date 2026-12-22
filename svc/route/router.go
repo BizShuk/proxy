@@ -63,28 +63,14 @@ func (r *Router) Resolve(sourceFormat model.Format, modelName string) (Route, er
 		return Route{}, unknownModelError(modelName, "model is blank")
 	}
 
+	// A known qualifier owns the name; an unknown one is not a qualifier at
+	// all, so the full name (e.g. "z-uo/qwen2.5vl_tools:7b") falls through
+	// to exact and prefix matching.
 	if qualifier, routedModel, qualified := strings.Cut(trimmedModel, "/"); qualified {
-		providerID, exists := r.qualifiers[strings.ToLower(strings.TrimSpace(qualifier))]
-		if !exists || strings.TrimSpace(routedModel) == "" {
-			return Route{}, unknownModelError(modelName, "unknown or incomplete provider qualifier")
+		normalizedQualifier := strings.ToLower(strings.TrimSpace(qualifier))
+		if providerID, exists := r.qualifiers[normalizedQualifier]; exists {
+			return qualifiedRoute(providerID, normalizedQualifier, strings.TrimSpace(routedModel), modelName, sourceFormat)
 		}
-		route := Route{
-			ProviderID:   providerID,
-			Model:        routedModel,
-			SourceFormat: sourceFormat,
-		}
-		switch {
-		case strings.HasSuffix(strings.ToLower(strings.TrimSpace(qualifier)), "-responses"):
-			forced := model.FORMAT_OPENAI_RESPONSES
-			route.ForcedTarget = &forced
-		case strings.HasSuffix(strings.ToLower(strings.TrimSpace(qualifier)), "-chat"):
-			forced := model.FORMAT_OPENAI_CHAT
-			route.ForcedTarget = &forced
-		case strings.HasSuffix(strings.ToLower(strings.TrimSpace(qualifier)), "-messages"):
-			forced := model.FORMAT_ANTHROPIC_MESSAGES
-			route.ForcedTarget = &forced
-		}
-		return route, nil
 	}
 
 	normalizedModel := strings.ToLower(trimmedModel)
@@ -92,6 +78,26 @@ func (r *Router) Resolve(sourceFormat model.Format, modelName string) (Route, er
 		return matchRoute(matches, trimmedModel, sourceFormat)
 	}
 	return matchRoute(r.prefixMatches(normalizedModel), trimmedModel, sourceFormat)
+}
+
+func qualifiedRoute(providerID, qualifier, routedModel, modelName string, sourceFormat model.Format) (Route, error) {
+	if routedModel == "" {
+		return Route{}, unknownModelError(modelName, "provider qualifier has no model")
+	}
+	route := Route{ProviderID: providerID, Model: routedModel, SourceFormat: sourceFormat}
+	var forced model.Format
+	switch {
+	case strings.HasSuffix(qualifier, "-responses"):
+		forced = model.FORMAT_OPENAI_RESPONSES
+	case strings.HasSuffix(qualifier, "-chat"):
+		forced = model.FORMAT_OPENAI_CHAT
+	case strings.HasSuffix(qualifier, "-messages"):
+		forced = model.FORMAT_ANTHROPIC_MESSAGES
+	default:
+		return route, nil
+	}
+	route.ForcedTarget = &forced
+	return route, nil
 }
 
 func normalizeProfile(source Profile) (Profile, error) {
