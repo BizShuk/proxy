@@ -15,7 +15,7 @@ proxy/
 │   └── image_mcp.go              # proxy image-mcp; stdio MCP entry
 ├── config/
 │   ├── config.go                 # Config struct + LoadConfig (gosdk viper, APP_NAME="proxy")
-│   └── example/                  # settings.example.json (host/port/auth_dir/timeouts/...; 不含 API_KEYS, 未設時啟動自動產生), `config default` 複製到設定目錄
+│   └── example/                  # settings.example.json (host/port/auth_dir/timeouts/...; 不含 PROXY_API_KEY, 未設時啟動自動產生), `config default` 複製到設定目錄
 ├── mcpimage/                     # Codex / Claude Code 共用圖片 MCP server
 │   ├── config.go                 # base URL / port / API key / model / output 設定
 │   ├── client.go                 # POST /v1/images/generations + Base64 解碼
@@ -204,4 +204,4 @@ proxy/
   - `WriteTimeout: 0` 在 `newHTTPServer` 內強制設定；client cancel 走 graceful shutdown
 - 設定覆寫:
   - 非機密設定一律 snake_case (例如 `server.port`、`auth_dir`、`body_limit_mb`、`timeouts.messages_ms`、`realtime.max_connections`) → `settings.json` + `settings.local.json`
-  - 機密 (credential) 一律 SCREAMING_SNAKE 放 `.env`: `API_KEYS=sk-a,sk-b` (逗號分隔, 對應 `Config.APIKeys`)
+  - 機密 (credential) 一律 SCREAMING_SNAKE 放 `.env`: `PROXY_API_KEY=sk-a,sk-b` (逗號分隔, 對應 `Config.APIKeys`; `proxy image-mcp` 也讀同一個 key 當 client key)

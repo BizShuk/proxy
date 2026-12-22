@@ -108,7 +108,7 @@ stateDiagram-v2
 ## 業務約束 (Constraints)
 
 - 准入/品質門檻：
-  - `API_KEYS` (`.env`) 為空時自動產生一把 `sk-...` (32 bytes hex)，首次啟動即可用 (僅記憶體，不持久化)
+  - `PROXY_API_KEY` (`.env`) 為空時自動產生一把 `sk-...` (32 bytes hex)，首次啟動即可用 (僅記憶體，不持久化)
   - 每個 provider 必須有至少一種 auth path (api_key 或 oauth)；缺哪種就在該 family 從 dispatcher 移除
 - 去重/冪等規則：
   - `Router.Resolve` 命中多個 provider 時直接回 `unknown_model` (fail-closed)；避免歧義路由

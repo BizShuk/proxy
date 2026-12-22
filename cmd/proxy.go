@@ -10,6 +10,8 @@ import (
 	"syscall"
 
 	gosdkcmd "github.com/bizshuk/gosdk/cmd"
+	gosdkconfig "github.com/bizshuk/gosdk/config"
+	"github.com/bizshuk/proxy/config/example"
 	pxconfig "github.com/bizshuk/proxy/config"
 	"github.com/bizshuk/proxy/handlers"
 	"github.com/spf13/cobra"
@@ -25,6 +27,10 @@ var (
 	ProxyCmd = &cobra.Command{
 		Use:   "proxy",
 		Short: "Start the proxy server",
+		// 子命令 (config default/show) 也需要 app config dir, 所以在 root 先初始化.
+		PersistentPreRun: func(cmd *cobra.Command, args []string) {
+			gosdkconfig.Default(gosdkconfig.WithAppName(pxconfig.APP_NAME), gosdkconfig.WithDefaultValue(string(example.Settings)))
+		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cfg, err := pxconfig.LoadConfig()
 			if err != nil {

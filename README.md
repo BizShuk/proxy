@@ -90,7 +90,7 @@
 5. `NewTransformObserver` 註冊 OTel counters：`agentsdk.proxy.transform.warnings`、`agentsdk.proxy.transform.losses`
 6. `RealtimeHandler` 在同一 `/v1` 認證群組提供 WebSocket tunnel、WebRTC unified call 與 ephemeral client secret 三條 OpenAI-compatible 路徑
 
-`核心實體 (Key Entities):` `Server`, `gin.Engine`, `TransformObserver`, `API_KEYS`, `rateBucket`
+`核心實體 (Key Entities):` `Server`, `gin.Engine`, `TransformObserver`, `PROXY_API_KEY`, `rateBucket`
 
 `相關處理器 (Related Handlers):` `handlers/server.go`, `handlers/image_generation.go`, `handlers/middleware.go`, `handlers/observability.go`, `cmd/proxy.go`
 
@@ -124,7 +124,7 @@
 
 1. `cmd/proxy.go` `ProxyCmd.RunE` 呼叫 `pxconfig.LoadConfig()`：先 `gosdkconfig.Default(WithAppName("proxy"))` 合併 `settings.json` + `settings.local.json` (env 變數 `APP_*` 可覆寫無 dash 的鍵)
 2. `setDefaults` 補上 `server.port=8317`、`body_limit_mb=200`、timeout 預設值
-3. `ensureAPIKey`：若 `.env` 的 `API_KEYS` 為空，隨機產生一把 `sk-...` 放進 in-memory config (不寫回磁碟)
+3. `ensureAPIKey`：若 `.env` 的 `PROXY_API_KEY` 為空，隨機產生一把 `sk-...` 放進 in-memory config (不寫回磁碟)
 4. `resolveAuthDir`：空字串時 fallback 到 `<AppDataDir>/auth`，`~` 開頭展開成絕對路徑
 5. `Server.Run(ctx)` 用 `signal.NotifyContext(SIGINT, SIGTERM)` 啟動；`SHUTDOWN_TIMEOUT=10s` graceful shutdown，`WriteTimeout: 0` 避免切斷 SSE 串流
 

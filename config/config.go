@@ -22,13 +22,13 @@ const APP_NAME = "proxy"
 
 // Config is the fully-resolved runtime configuration, loaded through gosdk's
 // layered viper loader (settings.json + settings.local.json for snake_case
-// settings, .env for SCREAMING_SNAKE credentials such as API_KEYS, a
+// settings, .env for SCREAMING_SNAKE credentials such as PROXY_API_KEY, a
 // comma-separated list). Field keys mirror the settings.json layout via
 // mapstructure tags.
 type Config struct {
 	Server    ServerConfig           `mapstructure:"server"`
 	AuthDir   string                 `mapstructure:"auth_dir"`
-	APIKeys   []string               `mapstructure:"api_keys"`
+	APIKeys   []string               `mapstructure:"proxy_api_key"`
 	BodyLimit int                    `mapstructure:"body_limit_mb"`
 	Timeouts  upstream.TimeoutConfig `mapstructure:"timeouts"`
 	Realtime  RealtimeConfig         `mapstructure:"realtime"`
@@ -57,7 +57,7 @@ type RealtimeConfig struct {
 // settings.local.json into the global viper, plus APP_* env override for
 // keys whose flat form is a valid env name) and unmarshals the result
 // into a typed Config. Defaults come from config/example/settings.example.json
-// (the WithDefaultValue layer); API_KEYS has none, so a first run mints one.
+// (the WithDefaultValue layer); PROXY_API_KEY has none, so a first run mints one.
 func LoadConfig() (*Config, error) {
 	gosdkconfig.Default(gosdkconfig.WithAppName(APP_NAME), gosdkconfig.WithDefaultValue(string(example.Settings)))
 	// 每次 agentsdk chat 呼叫的 token 與費用都送到 VictoriaMetrics (llm_tokens / llm_cost_usd).
@@ -75,7 +75,7 @@ func LoadConfig() (*Config, error) {
 	return cfg, nil
 }
 
-// ensureAPIKey mirrors the TS behaviour: if no API_KEYS are configured, mint
+// ensureAPIKey mirrors the TS behaviour: if no PROXY_API_KEY is configured, mint
 // an in-memory one so a first run is usable; it is never written back.
 func (c *Config) ensureAPIKey() error {
 	if len(c.APIKeys) > 0 {
