@@ -1,0 +1,16 @@
+---
+# proxy on liva: keep the checkout and config in sync.
+#   --tags deploy   git pull -> config sync
+#   --tags config   config sync only
+- name: Sync proxy checkout and config on liva
+  hosts: liva
+  vars:
+    service_name: proxy
+    proxy_repo_dir: "{{ ansible_facts['env']['HOME'] }}/projects/tools/proxy"
+  roles:
+    - role: git_sync
+      vars:
+        git_repo_dir: "{{ proxy_repo_dir }}"
+      tags: [deploy]
+    - role: config_sync
+      tags: [deploy, config]

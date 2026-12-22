@@ -177,7 +177,7 @@ proxy/
 - `pnpm run run:setup` — 準備 `~/.config/proxy` 與 `tmp/config`
 - `pnpm run dev` / `pnpm run start` — 開發模式 / 前景執行正式 binary
 - `pnpm run build` / `pnpm run test` / `pnpm run lint` / `pnpm run ci`
-- `pnpm run deploy:local` — 依 `deployment.yml` 與 `ecosystem.config.js` 透過 pm2 部署
+- `pnpm run deploy:proxy` / `deploy:config` — 依 `playbook.yml` 以 Ansible 同步 liva 的 checkout 與設定 (`deploy:config` 只推設定)
 
 完整前置需求與設定說明見 [`docs/development.md`](docs/development.md)。
 

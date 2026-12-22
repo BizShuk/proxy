@@ -204,7 +204,7 @@ flowchart LR
 
 ## 使用方式 (Usage)
 
-專案標準操作見 [`package.json`](package.json) (`pnpm run dev` / `start` / `test` / `build` / `install` / `lint` / `deploy:local` / `run:setup`).
+專案標準操作見 [`package.json`](package.json) (`pnpm run dev` / `start` / `test` / `build` / `install` / `lint` / `deploy:proxy` / `deploy:config` / `run:setup`).
 
 ```bash
 pnpm run run:setup   # 首次準備 ~/.config/proxy 與 tmp/config

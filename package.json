@@ -12,7 +12,9 @@
     "lint": "gofmt -l . && go vet ./...",
     "destroy": "pm2 task delete \"Agent:Model Server LLM Proxy - Always\"",
     "ci": "pnpm run lint && pnpm run test && pnpm run build",
-    "deploy:local": "inf deploy run local",
+    "deploy:proxy": "ansible-playbook playbook.yml --limit liva --tags deploy",
+    "deploy:config": "ansible-playbook playbook.yml --limit liva --tags config",
+    "lint:ansible": "ansible-playbook playbook.yml --syntax-check",
     "run:setup": "./scripts/run.sh"
   }
 }
