@@ -98,6 +98,11 @@ type NormalizeRequest func(model.RequestEnvelope) (NormalizedRequest, error)
 // cannot see it. Profiles that need nothing leave it nil.
 type ApplyCredentialBody func(context.Context, *authmodel.Credential, []byte) ([]byte, error)
 
+// EncodeImageEdit rewrites the OpenAI multipart image-edit body into the
+// provider's own wire format. Profiles that accept the OpenAI contract as-is
+// leave it nil and the body is forwarded byte for byte.
+type EncodeImageEdit func(model.RequestEnvelope) (model.RequestEnvelope, error)
+
 // Profile describes one concrete upstream API surface.
 type Profile struct {
 	ID                 string
@@ -120,6 +125,7 @@ type Profile struct {
 	ImageGenerationEndpoint string
 	ImageEditBaseURL        string
 	ImageEditEndpoint       string
+	EncodeImageEdit         EncodeImageEdit
 	// ImageAuthScheme overrides AuthScheme on the image surface. MiniMax is
 	// the reason it exists: its Anthropic surface reads x-api-key, but its
 	// image API reads only Authorization. Empty means the same scheme.
@@ -382,6 +388,9 @@ func DefaultCatalog() (*Catalog, error) {
 			Endpoints:               map[model.Format]string{model.FORMAT_ANTHROPIC_MESSAGES: sdkanthropic.PATH_MESSAGES},
 			ImageGenerationBaseURL:  sdkminimax.DefaultSpeechBaseURL,
 			ImageGenerationEndpoint: OPENAI_PATH_IMAGE_GENERATE,
+			ImageEditBaseURL:        sdkminimax.DefaultSpeechBaseURL,
+			ImageEditEndpoint:       OPENAI_PATH_IMAGE_EDIT,
+			EncodeImageEdit:         encodeMiniMaxImageEdit,
 			ImageAuthScheme:         AUTH_BEARER,
 			Preferred:               model.FORMAT_ANTHROPIC_MESSAGES,
 			AuthScheme:              AUTH_X_API_KEY,

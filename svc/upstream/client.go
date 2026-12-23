@@ -203,9 +203,19 @@ func (c *Client) EditImage(
 	if err := validateCredentialForProfile(profile, cred); err != nil {
 		return nil, err
 	}
+	if profile.EncodeImageEdit != nil {
+		encoded, err := profile.EncodeImageEdit(envelope)
+		if err != nil {
+			return nil, err
+		}
+		envelope = encoded
+	}
 
 	imageProfile := profile
 	imageProfile.BaseURL = profile.ImageEditBaseURL
+	if profile.ImageAuthScheme != "" {
+		imageProfile.AuthScheme = profile.ImageAuthScheme
+	}
 	imageCredential := *cred
 	if imageCredential.Kind == authmodel.KIND_OAUTH {
 		imageCredential.BaseURL = ""
