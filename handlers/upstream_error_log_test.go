@@ -173,7 +173,7 @@ func TestLogStreamError_MissingResponse(t *testing.T) {
 	buf := captureLogs(t)
 	h := &Handler{}
 
-	h.logStreamError(context.Background(), "req-6", "gpt-5", "openai", nil, "sse_decode_error")
+	h.logStreamError(context.Background(), "req-6", "gpt-5", "openai", nil, "sse_decode_error", io.ErrUnexpectedEOF)
 
 	entry := decodeLastLog(t, buf)
 	assert.Equal(t, "proxy upstream stream error", entry["msg"])
@@ -182,6 +182,7 @@ func TestLogStreamError_MissingResponse(t *testing.T) {
 	assert.Equal(t, "openai", entry["provider"])
 	assert.Equal(t, "gpt-5", entry["model"])
 	assert.Equal(t, "sse_decode_error", entry["cause"])
+	assert.Equal(t, "unexpected EOF", entry["err"])
 	for k := range entry {
 		assert.False(t, strings.HasPrefix(k, "header."), "no header.* attrs when response is nil; got key %q", k)
 	}
@@ -194,9 +195,16 @@ func TestLogStreamError_IncludesFrameData(t *testing.T) {
 		"X-Request-Id": []string{"upstream-req-99"},
 	}, "")
 
-	h.logStreamError(context.Background(), "req-7", "gpt-5", "openai", resp, "stream_push_error")
+	h.logStreamError(context.Background(), "req-7", "gpt-5", "openai", resp, "stream_push_error", nil)
 
 	entry := decodeLastLog(t, buf)
 	assert.Equal(t, "stream_push_error", entry["cause"])
 	assert.Equal(t, "upstream-req-99", entry["header.x-request-id"])
+}
+
+func TestStreamErrorCause(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	assert.Equal(t, "sse_decode_error", streamErrorCause(ctx, "sse_decode_error"))
+	cancel()
+	assert.Equal(t, "context_canceled", streamErrorCause(ctx, "sse_decode_error"))
 }

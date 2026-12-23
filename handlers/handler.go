@@ -468,18 +468,16 @@ func (h *Handler) handleStream(
 		if decodeErr != nil {
 			h.writeTerminalStreamError(c, source,
 				exchange.TranslatedRequest.Headers.Get("x-request-id"),
-				routedModelOf(exchange), providerIDOf(exchange), nil, "sse_decode_error")
+				routedModelOf(exchange), providerIDOf(exchange), nil,
+				streamErrorCause(c.Request.Context(), "sse_decode_error"), decodeErr)
 			return
 		}
 		frames, pushErr := stream.Push(c.Request.Context(), frame)
 		if pushErr != nil {
-			cause := "stream_push_error"
-			if c.Request.Context().Err() != nil {
-				cause = "context_canceled"
-			}
 			h.writeTerminalStreamError(c, source,
 				exchange.TranslatedRequest.Headers.Get("x-request-id"),
-				routedModelOf(exchange), providerIDOf(exchange), nil, cause)
+				routedModelOf(exchange), providerIDOf(exchange), nil,
+				streamErrorCause(c.Request.Context(), "stream_push_error"), pushErr)
 			return
 		}
 		if !writeStreamFrames(c, frames) {
@@ -488,13 +486,10 @@ func (h *Handler) handleStream(
 	}
 	frames, err := stream.Close(c.Request.Context())
 	if err != nil {
-		cause := "stream_close_error"
-		if c.Request.Context().Err() != nil {
-			cause = "context_canceled"
-		}
 		h.writeTerminalStreamError(c, source,
 			exchange.TranslatedRequest.Headers.Get("x-request-id"),
-			routedModelOf(exchange), providerIDOf(exchange), nil, cause)
+			routedModelOf(exchange), providerIDOf(exchange), nil,
+			streamErrorCause(c.Request.Context(), "stream_close_error"), err)
 		return
 	}
 	_ = writeStreamFrames(c, frames)
@@ -516,8 +511,9 @@ func (h *Handler) writeTerminalStreamError(
 	requestIDValue, routedModel, providerID string,
 	response *http.Response,
 	cause string,
+	err error,
 ) {
-	h.logStreamError(c.Request.Context(), requestIDValue, routedModel, providerID, response, cause)
+	h.logStreamError(c.Request.Context(), requestIDValue, routedModel, providerID, response, cause, err)
 	var frames []model.SSEFrame
 	switch format {
 	case model.FORMAT_ANTHROPIC_MESSAGES:
@@ -594,7 +590,7 @@ func (h *Handler) handleBridge(
 	if c.Request.Context().Err() != nil {
 		h.logStreamError(c.Request.Context(),
 			exchange.TranslatedRequest.Headers.Get("x-request-id"),
-			exchange.TranslatedRequest.Model, exchange.ProviderID, response, "context_canceled")
+			exchange.TranslatedRequest.Model, exchange.ProviderID, response, "context_canceled", c.Request.Context().Err())
 		return
 	}
 	if !acceptsEventStream(profile, response.Header.Get("Content-Type")) {

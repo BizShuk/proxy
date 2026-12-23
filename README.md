@@ -108,7 +108,7 @@
 4. `Profile.NormalizeRequest` 套用 provider-specific 修正；codex 路徑額外呼叫 `logCodexRequestPayload` 印出脫敏後的 metadata (model / stream / store / instructions_bytes / input roles / tool names)
 5. `Client.Do` 送上游；若 `BridgeToNonStream` 走 `handleBridge`、若 `stream` 走 `handleStream`、否則走 `handleNonStream`
 6. 4xx/5xx 上游回應 → `logUpstreamError` 印出脫敏 headers + 截斷 body → `DecodeUpstreamError` 翻成 `ProxyError` → `writeError` 以來源格式編碼回 client
-7. SSE 串流中途錯誤 → `logStreamError` 印出 cause token → `writeTerminalStreamError` 寫一條對應格式的錯誤 frame 結束串流
+7. SSE 串流中途錯誤 → `logStreamError` 印出 cause token 與原始 `err` (client 斷線一律記 `context_canceled`) → `writeTerminalStreamError` 寫一條對應格式的錯誤 frame 結束串流
 
 `核心實體 (Key Entities):` `Handler`, `HandlerDeps`, `Exchange`, `codexRequestPayloadSummary`, `ProxyError`
 

@@ -120,11 +120,13 @@ func (h *Handler) logUpstreamError(
 // response may be nil (e.g. SSE decoder dropped the connection
 // mid-loop). cause must be a short stable token: e.g.
 // "sse_decode_error", "stream_push_error", "context_canceled".
+// err is the underlying failure, logged verbatim when present.
 func (h *Handler) logStreamError(
 	ctx context.Context,
 	requestIDValue, routedModel, providerID string,
 	response *http.Response,
 	cause string,
+	err error,
 ) {
 	if h == nil {
 		return
@@ -134,6 +136,9 @@ func (h *Handler) logStreamError(
 		slog.String("provider", providerID),
 		slog.String("model", routedModel),
 		slog.String("cause", cause),
+	}
+	if err != nil {
+		attrs = append(attrs, slog.String("err", err.Error()))
 	}
 	if response != nil {
 		attrs = append(attrs, slog.Int("status_code", response.StatusCode))
@@ -182,3 +187,12 @@ var errUpstreamBodyNil = stringError("response body nil")
 type stringError string
 
 func (s stringError) Error() string { return string(s) }
+
+// streamErrorCause returns "context_canceled" when the downstream request is
+// already gone, since the read or transform error is then only a symptom.
+func streamErrorCause(ctx context.Context, cause string) string {
+	if ctx.Err() != nil {
+		return "context_canceled"
+	}
+	return cause
+}
