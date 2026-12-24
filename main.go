@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"os"
 
-	_ "github.com/bizshuk/gosdk/log"
+	_ "github.com/bizshuk/gosdk/v2/log"
 	"github.com/bizshuk/proxy/cmd"
 )
 

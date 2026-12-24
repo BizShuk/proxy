@@ -11,7 +11,7 @@ import (
 
 	"github.com/bizshuk/proxy/config/example"
 
-	gosdkconfig "github.com/bizshuk/gosdk/config"
+	gosdkconfig "github.com/bizshuk/gosdk/v2/config"
 	"github.com/spf13/viper"
 )
 
@@ -53,8 +53,8 @@ type RealtimeConfig struct {
 }
 
 // LoadConfig runs gosdk's config.Default (which merges settings.json →
-// settings.local.json into the global viper, plus APP_* env override for
-// keys whose flat form is a valid env name) and unmarshals the result
+// settings.local.json → .env into the global viper; OS env only fills keys
+// no file sets) and unmarshals the result
 // into a typed Config. Defaults come from config/example/settings.example.json
 // (the WithDefaultValue layer); PROXY_API_KEY has none, so a first run mints one.
 func LoadConfig() (*Config, error) {

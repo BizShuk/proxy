@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	authmodel "github.com/bizshuk/auth/model"
-	"github.com/bizshuk/gosdk/file"
+	"github.com/bizshuk/gosdk/v2/file"
 	"github.com/bizshuk/proxy/svc/upstream"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"

@@ -5,7 +5,7 @@ package example
 import (
 	_ "embed"
 
-	cfgcmd "github.com/bizshuk/gosdk/cmd/config"
+	cfgcmd "github.com/bizshuk/gosdk/v2/cmd/config"
 )
 
 //go:embed settings.example.json

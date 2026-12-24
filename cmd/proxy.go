@@ -9,8 +9,8 @@ import (
 	"os/signal"
 	"syscall"
 
-	gosdkcmd "github.com/bizshuk/gosdk/cmd"
-	gosdkconfig "github.com/bizshuk/gosdk/config"
+	gosdkcmd "github.com/bizshuk/gosdk/v2/cmd"
+	gosdkconfig "github.com/bizshuk/gosdk/v2/config"
 	pxconfig "github.com/bizshuk/proxy/config"
 	"github.com/bizshuk/proxy/config/example"
 	"github.com/bizshuk/proxy/handlers"

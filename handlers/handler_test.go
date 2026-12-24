@@ -17,7 +17,7 @@ import (
 	"time"
 
 	authmodel "github.com/bizshuk/auth/model"
-	"github.com/bizshuk/gosdk/file"
+	"github.com/bizshuk/gosdk/v2/file"
 	pxconfig "github.com/bizshuk/proxy/config"
 	"github.com/bizshuk/proxy/model"
 	"github.com/bizshuk/proxy/model/anthropic"

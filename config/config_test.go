@@ -18,7 +18,7 @@ func TestLoadConfigSnakeSettingsAndEnvCredentials(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Chdir(dir)
-	// process env 優先於 .env; 隔離開發者 shell 已 export 的 PROXY_API_KEY.
+	// 隔離開發者 shell 已 export 的 PROXY_API_KEY.
 	t.Setenv("PROXY_API_KEY", "")
 	os.Unsetenv("PROXY_API_KEY")
 
