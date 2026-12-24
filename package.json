@@ -5,7 +5,7 @@
   "description": "通用 LLM 協定轉譯代理 (Generic LLM Protocol Translation Proxy)：多協定路由、多帳號 OAuth 轉發與圖片生成",
   "scripts": {
     "dev": "go run .",
-    "start": "go run .",
+    "start": "pnpm run dev",
     "test": "go test ./... -count=1 -timeout=180s",
     "build": "go build ./...",
     "install": "go install .",

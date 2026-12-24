@@ -12,6 +12,7 @@ import (
 
 	authmodel "github.com/bizshuk/auth/model"
 	"github.com/bizshuk/gosdk/file"
+	pxconfig "github.com/bizshuk/proxy/config"
 	"github.com/bizshuk/proxy/svc/transform"
 	"github.com/bizshuk/proxy/svc/upstream"
 	"github.com/gin-gonic/gin"
@@ -234,7 +235,7 @@ func newImageHandlerForCredential(
 		func(string) (string, bool) { return "", false },
 		nil,
 	)
-	client, err := upstream.NewClient(httpClient, upstream.TimeoutConfig{
+	client, err := upstream.NewClient(httpClient, pxconfig.TimeoutConfig{
 		MessagesMs: 1000, StreamMessagesMs: 1000, CountTokensMs: 1000,
 	})
 	require.NoError(t, err)

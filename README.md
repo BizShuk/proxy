@@ -209,7 +209,7 @@ flowchart LR
 ```bash
 pnpm run run:setup   # 首次準備 ~/.config/proxy 與 tmp/config
 pnpm run dev         # 開發模式啟動 (預設 :8317)
-pnpm run start       # 重新建置並在前景執行正式 binary
+pnpm run start       # 等於 pnpm run dev
 ```
 
 完整端點、路由範例、xAI Grok OAuth / Image / Edit contract 與 Plugin 安裝說明見 [`docs/cli.md`](docs/cli.md).

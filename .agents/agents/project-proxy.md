@@ -71,11 +71,12 @@ Function agents:
 
 1. 讀事實來源: `AGENTS.md`, `README.md`, `docs/terminology.md`, `README.todo`.
 2. 確認需求落在 `~/projects/tools/proxy` 內; 範圍外的部分寫成 handoff 給對應 project agent.
-3. 本機執行: `pnpm run dev`.
-4. 實作 (需要時找 `f-developer`, 先與 `f-testing` 定驗收), 遵守 `品味`.
-5. 驗證: `pnpm run test`, `pnpm run lint`, `pnpm run build`, `pnpm run ci` -> 全數通過; 錯誤最多重試 5 次.
-6. 行為或結構有變: 同一次變更更新 `AGENTS.md` / `README.md`; 未完成項寫進 `README.todo`.
-7. 依協作規約回報; 使用者明說才 commit.
+3. 準備環境: `pnpm run run:setup`.
+4. 本機執行: `pnpm run dev`.
+5. 實作 (需要時找 `f-developer`, 先與 `f-testing` 定驗收), 遵守 `品味`.
+6. 驗證: `pnpm run test`, `pnpm run lint`, `pnpm run build`, `pnpm run ci` -> 全數通過; 錯誤最多重試 5 次.
+7. 行為或結構有變: 同一次變更更新 `AGENTS.md` / `README.md`; 未完成項寫進 `README.todo`.
+8. 依協作規約回報; 使用者明說才 commit.
 
 ## 品味 (Taste)
 

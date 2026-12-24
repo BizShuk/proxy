@@ -16,6 +16,7 @@ import (
 	"time"
 
 	authmodel "github.com/bizshuk/auth/model"
+	pxconfig "github.com/bizshuk/proxy/config"
 	"github.com/bizshuk/proxy/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -26,13 +27,13 @@ func TestNewClientValidatesDependenciesAndClonesTransport(t *testing.T) {
 	tests := []struct {
 		name    string
 		client  *http.Client
-		cfg     TimeoutConfig
+		cfg     pxconfig.TimeoutConfig
 		wantErr bool
 	}{
 		{name: "nil client", cfg: validTimeouts, wantErr: true},
-		{name: "zero messages timeout", client: http.DefaultClient, cfg: TimeoutConfig{StreamMessagesMs: 1, CountTokensMs: 1}, wantErr: true},
-		{name: "zero stream timeout", client: http.DefaultClient, cfg: TimeoutConfig{MessagesMs: 1, CountTokensMs: 1}, wantErr: true},
-		{name: "zero count timeout", client: http.DefaultClient, cfg: TimeoutConfig{MessagesMs: 1, StreamMessagesMs: 1}, wantErr: true},
+		{name: "zero messages timeout", client: http.DefaultClient, cfg: pxconfig.TimeoutConfig{StreamMessagesMs: 1, CountTokensMs: 1}, wantErr: true},
+		{name: "zero stream timeout", client: http.DefaultClient, cfg: pxconfig.TimeoutConfig{MessagesMs: 1, CountTokensMs: 1}, wantErr: true},
+		{name: "zero count timeout", client: http.DefaultClient, cfg: pxconfig.TimeoutConfig{MessagesMs: 1, StreamMessagesMs: 1}, wantErr: true},
 		{name: "valid", client: http.DefaultClient, cfg: validTimeouts},
 	}
 	for _, tc := range tests {
@@ -765,8 +766,8 @@ func testXAIProfile(baseURL string) Profile {
 	return profile
 }
 
-func timeoutConfig() TimeoutConfig {
-	return TimeoutConfig{
+func timeoutConfig() pxconfig.TimeoutConfig {
+	return pxconfig.TimeoutConfig{
 		MessagesMs: 2000, StreamMessagesMs: 5000, CountTokensMs: 2000,
 	}
 }

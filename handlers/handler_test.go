@@ -18,6 +18,7 @@ import (
 
 	authmodel "github.com/bizshuk/auth/model"
 	"github.com/bizshuk/gosdk/file"
+	pxconfig "github.com/bizshuk/proxy/config"
 	"github.com/bizshuk/proxy/model"
 	"github.com/bizshuk/proxy/model/anthropic"
 	"github.com/bizshuk/proxy/model/chat"
@@ -341,7 +342,7 @@ func newHandlerForCredentialWithLimit(t *testing.T, credential *authmodel.Creden
 	require.NoError(t, err)
 	require.NoError(t, store.Write(credential.Name(), credential))
 	credentials := upstream.NewCredentialResolver(store, nil, func(string) (string, bool) { return "", false }, nil)
-	client, err := upstream.NewClient(httpClient, upstream.TimeoutConfig{
+	client, err := upstream.NewClient(httpClient, pxconfig.TimeoutConfig{
 		MessagesMs: 1000, StreamMessagesMs: 1000, CountTokensMs: 1000,
 	})
 	require.NoError(t, err)
@@ -962,7 +963,7 @@ func newHandlerDeps(t *testing.T, httpClient *http.Client) HandlerDeps {
 	if httpClient == nil {
 		httpClient = http.DefaultClient
 	}
-	client, err := upstream.NewClient(httpClient, upstream.TimeoutConfig{
+	client, err := upstream.NewClient(httpClient, pxconfig.TimeoutConfig{
 		MessagesMs: 1000, StreamMessagesMs: 1000, CountTokensMs: 1000,
 	})
 	require.NoError(t, err)

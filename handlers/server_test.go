@@ -7,7 +7,6 @@ import (
 	"time"
 
 	pxconfig "github.com/bizshuk/proxy/config"
-	"github.com/bizshuk/proxy/svc/upstream"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -92,6 +91,6 @@ func testProxyConfig(t *testing.T) *pxconfig.Config {
 	t.Helper()
 	return &pxconfig.Config{
 		AuthDir: t.TempDir(), APIKeys: []string{"proxy-test-key"}, BodyLimit: 1,
-		Timeouts: upstream.TimeoutConfig{MessagesMs: 1000, StreamMessagesMs: 1000, CountTokensMs: 1000},
+		Timeouts: pxconfig.TimeoutConfig{MessagesMs: 1000, StreamMessagesMs: 1000, CountTokensMs: 1000},
 	}
 }

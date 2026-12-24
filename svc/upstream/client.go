@@ -13,6 +13,7 @@ import (
 	"time"
 
 	authmodel "github.com/bizshuk/auth/model"
+	pxconfig "github.com/bizshuk/proxy/config"
 	"github.com/bizshuk/proxy/model"
 )
 
@@ -33,7 +34,7 @@ type Client struct {
 }
 
 // NewClient clones an injected HTTP client and applies proxy timeout policy.
-func NewClient(httpClient *http.Client, cfg TimeoutConfig) (*Client, error) {
+func NewClient(httpClient *http.Client, cfg pxconfig.TimeoutConfig) (*Client, error) {
 	if httpClient == nil {
 		return nil, fmt.Errorf("upstream client: nil HTTP client")
 	}

@@ -12,7 +12,6 @@ import (
 	"github.com/bizshuk/proxy/config/example"
 
 	gosdkconfig "github.com/bizshuk/gosdk/config"
-	"github.com/bizshuk/proxy/svc/upstream"
 	"github.com/spf13/viper"
 )
 
@@ -26,14 +25,14 @@ const APP_NAME = "proxy"
 // comma-separated list). Field keys mirror the settings.json layout via
 // mapstructure tags.
 type Config struct {
-	Server    ServerConfig           `mapstructure:"server"`
-	AuthDir   string                 `mapstructure:"auth_dir"`
-	APIKeys   []string               `mapstructure:"proxy_api_key"`
-	BodyLimit int                    `mapstructure:"body_limit_mb"`
-	Timeouts  upstream.TimeoutConfig `mapstructure:"timeouts"`
-	Realtime  RealtimeConfig         `mapstructure:"realtime"`
-	Stats     StatsConfig            `mapstructure:"stats"`
-	Cloaking  map[string]any         `mapstructure:"cloaking"`
+	Server    ServerConfig   `mapstructure:"server"`
+	AuthDir   string         `mapstructure:"auth_dir"`
+	APIKeys   []string       `mapstructure:"proxy_api_key"`
+	BodyLimit int            `mapstructure:"body_limit_mb"`
+	Timeouts  TimeoutConfig  `mapstructure:"timeouts"`
+	Realtime  RealtimeConfig `mapstructure:"realtime"`
+	Stats     StatsConfig    `mapstructure:"stats"`
+	Cloaking  map[string]any `mapstructure:"cloaking"`
 }
 
 type ServerConfig struct {

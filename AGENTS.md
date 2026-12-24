@@ -69,8 +69,7 @@ proxy/
 │       ├── client.go             # Client.Do / CountTokens / GenerateImage / EditImage + header/secret 套用
 │       ├── identity.go           # ApplyIdentityHeaders hooks: 各 provider 的 client identity header
 │       ├── antigravity.go        # ApplyCredentialBody hook: 把憑證的 project 蓋進 envelope
-│       ├── realtime.go           # 固定 Realtime endpoints + API-key target/header
-│       └── config.go             # TimeoutConfig
+│       └── realtime.go           # 固定 Realtime endpoints + API-key target/header
 └── docs/
     ├── terminology.md            # 領域術語的單一定義來源
     ├── plans/                    # 進行中計畫
@@ -176,7 +175,7 @@ proxy/
 建置、測試、靜態檢查與部署入口集中於 [`package.json`](package.json)：
 
 - `pnpm run run:setup` — 準備 `~/.config/proxy` 與 `tmp/config`
-- `pnpm run dev` / `pnpm run start` — 開發模式 / 前景執行正式 binary
+- `pnpm run dev` / `pnpm run start` — 兩者相同, 前景執行 `go run .`
 - `pnpm run build` / `pnpm run test` / `pnpm run lint` / `pnpm run ci`
 - `pnpm run deploy:proxy` / `deploy:config` — 依 `playbook.yml` 以 Ansible 同步 liva 的 checkout 與設定 (`deploy:config` 只推設定); `deploy:pm2` / `destroy:pm2` — 在 liva 重新 `go install` 並 `pm2 apply` / 移除 `ecosystem.config.js` 的 task
 
