@@ -4,12 +4,10 @@ github.com/anthropics/anthropic-sdk-go v1.61.0 h1:JRTnm1tPqn5xo1xd1zfrcFDlcoWXVM
 github.com/anthropics/anthropic-sdk-go v1.61.0/go.mod h1:3EfIfmFqxH6rbiLcIP4tPFyXL/IHakx2wDG4OU+TIEI=
 github.com/bahlo/generic-list-go v0.2.0 h1:5sz/EEAK+ls5wF+NeqDpk5+iNdMDXrh3z3nPnH1Wvgk=
 github.com/bahlo/generic-list-go v0.2.0/go.mod h1:2KvAjgMlE5NNynlg/5iLrrCCZ2+5xWbdbCW3pNTGyYg=
-github.com/bizshuk/agentsdk v0.0.91 h1:LEqgrMyOiZMscfENDCyu4pCEex7HMad9nHPaCL8s5bI=
-github.com/bizshuk/agentsdk v0.0.91/go.mod h1:xpr/hCVduB0Lf52yOxe0hOtRyx2SenUqwxVOIhBblhA=
-github.com/bizshuk/auth v0.0.2 h1:tqrV+NitnuLmhdp6wAaV8ZaPOSMy7sooTcJBzxzFHyI=
-github.com/bizshuk/auth v0.0.2/go.mod h1:1H8HFjZvMkKV/bxm4EkliclcAvRQqAocGfoquLrLq8s=
-github.com/bizshuk/gosdk v1.8.5 h1:fRp9MMTeTTK/G0p0L9hotIriUGYIPmLFeVuhfefwAhc=
-github.com/bizshuk/gosdk v1.8.5/go.mod h1:EqyGgu1mgQ2JGFglktrR+8oaDJZwAKz1ABk4mu4V2eM=
+github.com/bizshuk/agentsdk v0.0.94 h1:XNBYWsH3sCCmS2kozId56+s7cS2lNdas/1/8+UZEgx8=
+github.com/bizshuk/agentsdk v0.0.94/go.mod h1:yemoHpF+XgDzSSa3mCaKeZ+VXT/jyjc1lVILPGfMOSY=
+github.com/bizshuk/auth v0.0.17 h1:VNfCDgdb6lKoBJMAMjE2m6sT3EbtFK/TEIn2bkfmrL0=
+github.com/bizshuk/auth v0.0.17/go.mod h1:qorh7vebL5jP4f6GqHKe9Wij3OUBXbDIHpQBh5tQzwY=
 github.com/bizshuk/gosdk/v2 v2.0.26 h1:rmcTe9DTcQX5wjQOJcEoy3qsah44uk9orJdrKRVNtw8=
 github.com/bizshuk/gosdk/v2 v2.0.26/go.mod h1:T/yOsos95BI+VKhCfUCpHPheh2T39IThEy0F0Bkj46I=
 github.com/bsm/ginkgo/v2 v2.12.0 h1:Ny8MWAHyOepLGlLKYmXG4IEkioBysk6GpaRTLC8zwWs=

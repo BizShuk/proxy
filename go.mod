@@ -3,8 +3,8 @@ module github.com/bizshuk/proxy
 go 1.26.0
 
 require (
-	github.com/bizshuk/agentsdk v0.0.91
-	github.com/bizshuk/auth v0.0.2
+	github.com/bizshuk/agentsdk v0.0.94
+	github.com/bizshuk/auth v0.0.17
 	github.com/bizshuk/gosdk/v2 v2.0.26
 	github.com/gin-gonic/gin v1.11.0
 	github.com/google/uuid v1.6.0
@@ -20,7 +20,6 @@ require (
 require (
 	github.com/anthropics/anthropic-sdk-go v1.61.0 // indirect
 	github.com/bahlo/generic-list-go v0.2.0 // indirect
-	github.com/bizshuk/gosdk v1.8.5 // indirect
 	github.com/buger/jsonparser v1.6.1 // indirect
 	github.com/bytedance/gopkg v0.1.3 // indirect
 	github.com/bytedance/sonic v1.15.0 // indirect
