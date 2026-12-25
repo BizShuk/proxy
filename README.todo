@@ -1,23 +1,30 @@
 # TODO
 
-## Architecture
+### Misc / Bugs
 
 - [ ] [P0] [bug] claude /fork can't read the AGENTSDK_PROXY_API_KEY
+- [ ] [P2] [feature] 補齊 admin 端點 (`/admin/accounts`, `/admin/stats`, `/admin/reload`): 目前回 501, 可基於既有 `Catalog` 與 `Dispatcher` 落地
+
+## Architecture
+
 - [ ] [P1] [refactor] move realtime to agentsdk
-- [ ] [P1] [refactor] agentsdk 新增 `provider/redact` 套件：`Set` 型別 + `Baseline()` + `Set.Header()` 遮罩（保留 key，值換 `[REDACTED]`）
-- [ ] [P1] [feature] agentsdk `provider.Metadata` 加 `SecretHeaders []string`，宣告與 `Header.Set` 同檔；補 registry 完整性測試讓漏宣告在 CI 失敗
-- [ ] [P1] [feature] agentsdk `core.Auth` 加 `SecretHeaderNames()`，補上 `Auth.Headers` 開放 map 那層
-- [ ] [P1] [refactor] proxy 接上 `redact.FromRegistry().With(auth.SecretHeaderNames()...)`，刪除 `sensitiveHeaders` 與 `filterResponseHeaders`
-- [ ] [P1] [chore] `handlers/codex_log.go` 的 payload 欄位 allow-list 同屬可下沉項，但屬 body 層、獨立提案，不與 header 脫敏綁同一個 PR
-- [ ] [P2] [refactor] `svc/transform/` 維持 pairwise 不上移；前置條件是 agentsdk `core.Part` 先支援 reasoning kind 與 `encrypted_content`，否則繞經 core 會靜默丟失 Anthropic `thinking` 與 Responses `reasoning`
-- [ ] [P2] [refactor] `Dispatcher.Replace` 已脫離 token-refresh 路徑（decorator 每次呼叫重新解析），目前只剩測試在用，評估移除
-- [ ] [P2] [chore] `Profile.AllowedResponseHeaders`（轉發用 allow-list）維持不動 — 與 log deny-list 回答不同問題，不收斂成單一 policy
-- [ ] [P2] [feature] 補齊 admin 端點 (`/admin/accounts`、`/admin/stats`、`/admin/reload`)：目前回 501，可基於既有 `Catalog` 與 `Dispatcher` 落地
-- [ ] [P2] [refactor] 從 `model.Format` 收斂為 enum-ish union，讓 missing-pair 驗證從 run-time 提前到 compile-time
+- [ ] [P1] [refactor] agentsdk 新增 `provider/redact` 套件: `Set` 型別 + `Baseline()` + `Set.Header()` 遮罩 (保留 key, 值換 `[REDACTED]`)
+- [ ] [P1] [feature] agentsdk `provider.Metadata` 加 `SecretHeaders []string`, 宣告與 `Header.Set` 同檔; 補 registry 完整性測試讓漏宣告在 CI 失敗
+- [ ] [P1] [feature] agentsdk `core.Auth` 加 `SecretHeaderNames()`, 補上 `Auth.Headers` 開放 map 那層
+- [ ] [P1] [refactor] proxy 接上 `redact.FromRegistry().With(auth.SecretHeaderNames()...)`, 刪除 `sensitiveHeaders` 與 `filterResponseHeaders`
+- [ ] [P1] [chore] `handlers/codex_log.go` 的 payload 欄位 allow-list 同屬可下沉項, 但屬 body 層, 獨立提案, 不與 header 脫敏綁同一個 PR
+- [ ] [P2] [refactor] `svc/transform/` 維持 pairwise 不上移; 前置條件是 agentsdk `core.Part` 先支援 reasoning kind 與 `encrypted_content`, 否則繞經 core 會靜默丟失 Anthropic `thinking` 與 Responses `reasoning`
+- [ ] [P2] [refactor] `Dispatcher.Replace` 已脫離 token-refresh 路徑 (decorator 每次呼叫重新解析), 目前只剩測試在用, 評估移除
+- [ ] [P2] [chore] `Profile.AllowedResponseHeaders` (轉發用 allow-list) 維持不動 — 與 log deny-list 回答不同問題, 不收斂成單一 policy
+- [ ] [P2] [refactor] 從 `model.Format` 收斂為 enum-ish union, 讓 missing-pair 驗證從 run-time 提前到 compile-time
 - [ ] [P2] [refactor] 收斂 `Dispatcher.AdvertisedModels` 與 `Catalog.AdvertisedModels` 為單一 `ModelLister` interface
-- [ ] [P2] [chore] 檢視並以 `go mod tidy` 清理 `go.mod` indirect 依賴 (`subosito/gotenv`, `goccy/go-yaml`)
-- [ ] [P2] [test] 補上 `/health` / `/healthz` / `/ping` 對 `gin.ReleaseMode` 切換的整合測試 (`handlers/server_test.go`)
-- [ ] [P2] [chore] 釐清 `settings.example.json` 的 `cloaking: {}` (`Config.Cloaking`) 為未來預留或 dead config
+- [ ] [P3] [chore] 檢視並以 `go mod tidy` 清理 `go.mod` indirect 依賴 (`subosito/gotenv`, `goccy/go-yaml`)
+- [ ] [P3] [test] 補上 `/health` / `/healthz` / `/ping` 對 `gin.ReleaseMode` 切換的整合測試 (`handlers/server_test.go`)
+- [ ] [P3] [chore] 釐清 `settings.example.json` 的 `cloaking: {}` (`Config.Cloaking`) 為未來預留或 dead config
+
+## Plans
+
+- [plans/2026-12-19-Refresh.md](plans/2026-12-19-Refresh.md)
 
 ## Archive
 
