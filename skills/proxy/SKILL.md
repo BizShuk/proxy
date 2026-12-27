@@ -26,7 +26,7 @@ curl -sS "$PROXY_URL/v1/models" -H "Authorization: Bearer $PROXY_API_KEY" | jq -
 ```bash
 curl -sS "$PROXY_URL/v1/chat/completions" \
   -H "Authorization: Bearer $PROXY_API_KEY" -H 'Content-Type: application/json' \
-  -d '{"model":"gemini-3.5-flash","messages":[{"role":"user","content":"Hello"}]}'
+  -d '{"model":"gemini-3.5-flash-lite","messages":[{"role":"user","content":"Hello"}]}'
 ```
 
 Add `"stream": true` for SSE (and `curl -N`). `/v1/messages` takes the Anthropic body and also needs `max_tokens`; `/v1/responses` takes `input` instead of `messages`.
@@ -60,7 +60,7 @@ All are `POST` with the same key.
 | `/v1/decisions` | see below |
 | `/v1/images/generations` | `model`, `prompt`, and `"response_format":"b64_json"` to save the file |
 | `/v1/images/edits` | multipart: `model`, `prompt`, `image=@x.png` |
-| `/v1/messages/count_tokens` | Anthropic Messages body; only where the provider supports it |
+| `/v1/messages/count_tokens` | Anthropic Messages body; returns 501 where the provider has no token counting, such as google |
 
 Embedding models: `bge-m3` (text, local), `personvit` (cropped person image, local), `gemini-embedding-2` (text and image, cloud).
 
@@ -88,7 +88,7 @@ curl -sS "$PROXY_URL/v1/decisions" \
 | 401 `Missing API key` | no key header | add the header |
 | 403 `Invalid API key` | this server uses another key | ask the user for `PROXY_API_KEY` |
 | 400 `unknown_model` | the name matches no provider | use a name from the routing table |
-| 503 `credential_unavailable` | the server has no login for that provider | use another provider, or ask the user to run `auth login --provider <name>` |
+| 503 `credential_unavailable` | the server has no login for that provider | use another provider, or ask the user to run `auth login --provider <name>`. Google uses an API key: `auth login --provider google` stores `GOOGLE_API_KEY` or `GEMINI_API_KEY`; the variable alone does not enable chat |
 | 503 `MODEL_NOT_READY` | a local model is loading | wait for `Retry-After`, then retry |
 | 429 `Too many requests` | the proxy's own limit | wait one minute |
 | 429 `upstream_error` | the provider's quota is used up | use another provider |
