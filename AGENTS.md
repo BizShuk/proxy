@@ -29,6 +29,9 @@ proxy/
 │   ├── handler.go                # Handler.Handle / HandleModels / HandleCountTokens
 │   ├── image_generation.go       # /v1/images/generations OpenAI-compatible JSON pass-through
 │   ├── image_edit.go             # /v1/images/edits multipart image-edit pass-through
+│   ├── decision.go               # /v1/decisions (laya / Gemini Decision)
+│   ├── gateway_error.go          # embedding 與 decision 共用的錯誤格式與日誌
+│   ├── embedding.go              # /v1/embeddings (JSON) 與 /v1/embeddings/upload (multipart)
 │   ├── middleware.go             # requireAPIKey / corsLocalhost / rateLimitPerIP
 │   ├── observability.go          # TransformObserver (OTel counters + slog)
 │   ├── codex_log.go              # Codex OAuth 請求脫敏 metadata log
@@ -45,6 +48,9 @@ proxy/
 │   ├── responses/types.go        # OpenAI Responses wire DTO
 │   └── antigravity/types.go      # agentsdk wire type 的 alias + 兩個加寬容器
 ├── svc/
+│   ├── embedding/                # Gateway + 三個 Backend (ollama / personvit / gemini)
+│   ├── decision/                 # Gateway; wire 協定全部用 agentsdk provider.Decider
+│   ├── media/                    # 圖片載入 (base64 / SSRF-safe URL) 與格式檢查
 │   ├── route/                    # 模型名 → provider family 解析
 │   │   ├── router.go             # Router.Resolve (qualifier / exact / prefix)
 │   │   └── profile.go            # route.Profile (routing 鍵)
@@ -133,6 +139,11 @@ proxy/
 - `core.Provider` 是純能力介面 (`Generate` / `Stream`)，不帶 `ID()` / `Models()`：名字屬於索引 adapter 的 registry，不屬於 adapter 自身。因此 `Dispatcher.Set(name, adapter)` 由呼叫端給名，`AdvertisedModels` 走 `provider.Catalog(name)`（免憑證、免 I/O）。
 - `credential.Source.Decorator()` 每次呼叫重新向 auth store 解析憑證，token 輪替不需 `Dispatcher.Replace`。startup 仍探測一次，讓沒有憑證的 family 不出現在 `/v1/models`。
 - OpenAI Realtime 是獨立 transport，不加入 `model.ALL_FORMATS`：`/v1/realtime` 透過 WebSocket 雙向 tunnel；`/v1/realtime/calls` 與 `/v1/realtime/client_secrets` 代理 WebRTC 初始化。三者保留 OpenAI GA event schema，不做 pairwise transform。
+- Embedding 是獨立 surface，不進 `model.Format` 或 transform matrix：`svc/embedding.Backend` 一個模型一個實作，能力 (`ModelInfo`) 是資料，`Gateway.Check` 統一檢查。錯誤碼用 `SCREAMING_SNAKE`，形狀為 `{error:{code,message,model}}`，與其他端點不同。
+- Decision 同為獨立 surface：laya 與 Gemini 的 wire 協定由 agentsdk `provider.Decider` 擁有，proxy 只管模型名稱、能力檢查與錯誤碼。直接用各 provider 的 `NewDecider`，不走 registry，因為 registry 只認 `GOOGLE_API_KEY`，而 proxy 規定用 `GEMINI_API_KEY`。
+- `decisionAnswer` 用 pointer 輸出 `noul` / `score`：agentsdk 的 `Answer` 是 `omitempty`，剛好為 0 的答案會消失。
+- `personvit` 沿用 surf_eye 的 `reid_embed.py --socket` 協定而非另寫一份推論，前處理與權重一致，向量才能與 surf_eye 既有名冊比較。sidecar 於第一個請求啟動，proxy 結束時關閉，崩潰後由下一個請求重啟。
+- `gemini-embedding-2` 只讀 `GEMINI_API_KEY`，不走 `CredentialResolver`；每個 item 是 `batchEmbedContents` 的一筆 request，因為同一筆內的 parts 會融合成一個向量。該 endpoint path 暫留 proxy，待 agentsdk 有 embedding surface 再移出。
 - Realtime 只接受標準 OpenAI API-key credential，不使用 ChatGPT Codex OAuth；downstream authorization 永不透傳，音訊與 event payload 永不寫入 log。
 
 ## 模組對應 (Module Mapping)
@@ -149,6 +160,8 @@ proxy/
 | 圖片編輯 (Image Edit)                   | `handlers/image_edit.go`, `svc/upstream/client.go`, `svc/upstream/profile.go`              | `Handler.HandleImageEdits` → `Client.EditImage`                                    |
 | 圖片 MCP 接入 (Image MCP Integration)   | `mcpimage`, `cmd/image_mcp.go`, `plugins/proxy-imagegen`                                  | `proxy image-mcp` → `generate_image`                                              |
 | Antigravity 接入 (Antigravity Access)   | `model/antigravity`, `svc/transform/anthropic_antigravity_*.go`, `svc/upstream/antigravity.go` | `AnthropicToAntigravityRequest` → `Client.Do` (profile `antigravity`)         |
+| 向量嵌入 (Embedding)                    | `svc/embedding`, `handlers/embedding.go`, `config/embeddings.go`                          | `Handler.HandleEmbeddings` → `Gateway.Embed`                                      |
+| 決策 (Decision)                         | `svc/decision`, `handlers/decision.go`                                                    | `Handler.HandleDecisions` → `Gateway.Decide`                                      |
 | 即時語音傳輸 (Realtime Voice Transport) | `handlers/realtime.go`, `svc/upstream/realtime.go`                                        | `RealtimeHandler.HandleWebSocket`, `HandleHandshake`                              |
 | 設定與生命週期 (Config & Lifecycle)     | `config`, `cmd`, `main`, `ecosystem.config.js`                                            | `cmd.ProxyCmd.RunE`                                                               |
 

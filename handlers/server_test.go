@@ -94,3 +94,25 @@ func testProxyConfig(t *testing.T) *pxconfig.Config {
 		Timeouts: pxconfig.TimeoutConfig{MessagesMs: 1000, StreamMessagesMs: 1000, CountTokensMs: 1000},
 	}
 }
+
+func TestNewServerExposesEmbeddingSurface(t *testing.T) {
+	server, err := New(testProxyConfig(t))
+	require.NoError(t, err)
+
+	request := httptest.NewRequest(http.MethodGet, "/v1/models", nil)
+	request.Header.Set("x-api-key", "proxy-test-key")
+	response := httptest.NewRecorder()
+	server.engine.ServeHTTP(response, request)
+	for _, id := range []string{"bge-m3", "personvit", "gemini-embedding-2", "laya", "gemini-decision-2"} {
+		assert.Contains(t, response.Body.String(), `"id":"`+id+`"`)
+	}
+
+	response = httptest.NewRecorder()
+	server.engine.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/health", nil))
+	assert.Contains(t, response.Body.String(), `"status":"ok"`)
+	assert.Contains(t, response.Body.String(), `"personvit":"not_configured"`)
+
+	response = httptest.NewRecorder()
+	server.engine.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/v1/embeddings", nil))
+	assert.Equal(t, http.StatusUnauthorized, response.Code)
+}

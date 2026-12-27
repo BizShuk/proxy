@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/bizshuk/proxy/model"
+	"github.com/bizshuk/proxy/svc/decision"
+	"github.com/bizshuk/proxy/svc/embedding"
 	"github.com/bizshuk/proxy/svc/route"
 	"github.com/bizshuk/proxy/svc/transform"
 	"github.com/bizshuk/proxy/svc/upstream"
@@ -31,6 +33,8 @@ type Handler struct {
 	dispatcher   *upstream.Dispatcher // optional supplement; lets /v1/models serve provider catalogs directly
 	credentials  *upstream.CredentialResolver
 	client       *upstream.Client
+	embeddings   *embedding.Gateway
+	decisions    *decision.Gateway
 	observer     TransformObserver
 	maxBodyBytes int64
 }
@@ -43,6 +47,8 @@ type HandlerDeps struct {
 	Dispatcher   *upstream.Dispatcher // optional — when set, /v1/models reads from provider catalogs
 	Credentials  *upstream.CredentialResolver
 	Client       *upstream.Client
+	Embeddings   *embedding.Gateway
+	Decisions    *decision.Gateway
 	Observer     TransformObserver
 	MaxBodyBytes int64
 }
@@ -60,6 +66,10 @@ func NewHandler(deps HandlerDeps) (*Handler, error) {
 		return nil, fmt.Errorf("new proxy handler: credential resolver is required")
 	case deps.Client == nil:
 		return nil, fmt.Errorf("new proxy handler: upstream client is required")
+	case deps.Embeddings == nil:
+		return nil, fmt.Errorf("new proxy handler: embedding gateway is required")
+	case deps.Decisions == nil:
+		return nil, fmt.Errorf("new proxy handler: decision gateway is required")
 	case deps.Observer == nil:
 		return nil, fmt.Errorf("new proxy handler: transform observer is required")
 	case deps.MaxBodyBytes <= 0:
@@ -68,7 +78,7 @@ func NewHandler(deps HandlerDeps) (*Handler, error) {
 	return &Handler{
 		router: deps.Router, registry: deps.Registry, catalog: deps.Catalog,
 		dispatcher:  deps.Dispatcher,
-		credentials: deps.Credentials, client: deps.Client, observer: deps.Observer,
+		credentials: deps.Credentials, client: deps.Client, embeddings: deps.Embeddings, decisions: deps.Decisions, observer: deps.Observer,
 		maxBodyBytes: deps.MaxBodyBytes,
 	}, nil
 }
@@ -276,9 +286,15 @@ func (h *Handler) HandleModels() gin.HandlerFunc {
 		default:
 			models = h.catalog.AdvertisedModels()
 		}
-		data := make([]model, 0, len(models))
+		data := make([]any, 0, len(models))
 		for _, id := range models {
 			data = append(data, model{ID: id, Object: "model"})
+		}
+		for _, info := range h.embeddings.Models() {
+			data = append(data, info)
+		}
+		for _, info := range h.decisions.Models() {
+			data = append(data, info)
 		}
 		c.JSON(http.StatusOK, gin.H{"object": "list", "data": data})
 	}

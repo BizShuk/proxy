@@ -151,6 +151,40 @@
 
 ---
 
+### 9. 向量嵌入 (Embedding)
+
+以同一個 request 格式把文字與圖片轉成向量：`bge-m3` 與 `personvit` 在本機執行，`gemini-embedding-2` 轉送 Gemini API。
+
+`領域流程 (Domain Flow):`
+
+1. `POST /v1/embeddings` (JSON) 或 `POST /v1/embeddings/upload` (multipart 圖片) 解析輸入，每個 item 對應一個向量
+2. `Gateway.Check` 依模型能力檢查 modality、圖片張數、維度與 sparse，不符合就在下載圖片與呼叫模型之前拒絕
+3. 圖片來自 base64 或公開 URL；URL 指向內網或 loopback 時拒絕
+4. 對應的 `Backend` 產生向量，`Gateway` 依 `normalize` 做 L2 正規化
+
+`核心實體 (Key Entities):` `embedding.Gateway`, `Backend`, `Item`, `Options`, `ModelInfo`
+
+`相關處理器 (Related Handlers):` `handlers/embedding.go`, `svc/embedding/`, `svc/media/`, `config/embeddings.go`
+
+---
+
+### 10. 決策 (Decision)
+
+對一份輸入問一或多題型別化問題 (`noul` 是非 / `choice` 多選一 / `score` 分級)，回傳答案與機率，不生成文字。`laya` 在本機執行，`gemini-decision-2` 轉送 Gemini API，兩者使用同一個 request 與 response 格式。
+
+`領域流程 (Domain Flow):`
+
+1. `POST /v1/decisions` 解析 `input` (字串、JSON object 或 text / image parts) 與 `questions`
+2. `Gateway.Check` 先確認模型存在且接受圖片，才載入圖片
+3. `Gateway.Decide` 交給 agentsdk 的 `provider.Decider`；任何一題沒有答案都視為上游錯誤
+4. `confidence` 一律是`所回報答案的機率`，不沿用上游各自定義的同名欄位
+
+`核心實體 (Key Entities):` `decision.Gateway`, `Input`, `provider.Decider`, `provider.Question`, `provider.Answer`
+
+`相關處理器 (Related Handlers):` `handlers/decision.go`, `svc/decision/decision.go`
+
+---
+
 ### 9. GPT 即時語音 (GPT Realtime Voice)
 
 Realtime 語音不是第四種 request/response format，而是持續存在的雙向 session transport。proxy 保留 OpenAI GA Realtime event schema，不讓它進入既有 pairwise transform matrix。

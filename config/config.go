@@ -25,14 +25,15 @@ const APP_NAME = "proxy"
 // comma-separated list). Field keys mirror the settings.json layout via
 // mapstructure tags.
 type Config struct {
-	Server    ServerConfig   `mapstructure:"server"`
-	AuthDir   string         `mapstructure:"auth_dir"`
-	APIKeys   []string       `mapstructure:"proxy_api_key"`
-	BodyLimit int            `mapstructure:"body_limit_mb"`
-	Timeouts  TimeoutConfig  `mapstructure:"timeouts"`
-	Realtime  RealtimeConfig `mapstructure:"realtime"`
-	Stats     StatsConfig    `mapstructure:"stats"`
-	Cloaking  map[string]any `mapstructure:"cloaking"`
+	Server     ServerConfig    `mapstructure:"server"`
+	AuthDir    string          `mapstructure:"auth_dir"`
+	APIKeys    []string        `mapstructure:"proxy_api_key"`
+	BodyLimit  int             `mapstructure:"body_limit_mb"`
+	Timeouts   TimeoutConfig   `mapstructure:"timeouts"`
+	Realtime   RealtimeConfig  `mapstructure:"realtime"`
+	Stats      StatsConfig     `mapstructure:"stats"`
+	Embeddings EmbeddingConfig `mapstructure:"embeddings"`
+	Cloaking   map[string]any  `mapstructure:"cloaking"`
 }
 
 type ServerConfig struct {
@@ -68,6 +69,7 @@ func LoadConfig() (*Config, error) {
 	}
 
 	cfg.AuthDir = resolveAuthDir(cfg.AuthDir)
+	cfg.Embeddings.PersonViTCommand = expandHome(cfg.Embeddings.PersonViTCommand)
 	if err := cfg.ensureAPIKey(); err != nil {
 		return nil, err
 	}

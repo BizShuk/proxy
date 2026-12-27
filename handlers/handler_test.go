@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	sdkgrok "github.com/bizshuk/agentsdk/provider/grok"
 	"io"
 	"log/slog"
 	"net/http"
@@ -16,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	sdkgrok "github.com/bizshuk/agentsdk/provider/grok"
+
 	authmodel "github.com/bizshuk/auth/model"
 	"github.com/bizshuk/gosdk/v2/file"
 	pxconfig "github.com/bizshuk/proxy/config"
@@ -23,6 +24,8 @@ import (
 	"github.com/bizshuk/proxy/model/anthropic"
 	"github.com/bizshuk/proxy/model/chat"
 	"github.com/bizshuk/proxy/model/responses"
+	"github.com/bizshuk/proxy/svc/decision"
+	"github.com/bizshuk/proxy/svc/embedding"
 	"github.com/bizshuk/proxy/svc/transform"
 	"github.com/bizshuk/proxy/svc/upstream"
 	"github.com/gin-gonic/gin"
@@ -348,7 +351,7 @@ func newHandlerForCredentialWithLimit(t *testing.T, credential *authmodel.Creden
 	require.NoError(t, err)
 	handler, err := NewHandler(HandlerDeps{
 		Router: router, Registry: registry, Catalog: catalog, Credentials: credentials,
-		Client: client, Observer: &recordingObserver{}, MaxBodyBytes: limit,
+		Client: client, Embeddings: embedding.NewGateway(), Decisions: &decision.Gateway{}, Observer: &recordingObserver{}, MaxBodyBytes: limit,
 	})
 	require.NoError(t, err)
 	return handler
@@ -968,6 +971,7 @@ func newHandlerDeps(t *testing.T, httpClient *http.Client) HandlerDeps {
 	})
 	require.NoError(t, err)
 	return HandlerDeps{
+		Embeddings: embedding.NewGateway(), Decisions: &decision.Gateway{},
 		Router: router, Registry: registry, Catalog: catalog, Credentials: credentials,
 		Client: client, Observer: &recordingObserver{}, MaxBodyBytes: 1 << 20,
 	}

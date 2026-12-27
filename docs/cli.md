@@ -32,7 +32,7 @@ Codex 會先列出 `gpt-5`、`gpt-5-mini`、`gpt-5.6-sol`、`gpt-5.6-terra`、`g
 
 | Path                          | Method | 用途                                                |
 | ----------------------------- | ------ | --------------------------------------------------- |
-| `/health`                     | GET    | 自訂 health (`{"status":"ok"}`)                     |
+| `/health`                     | GET    | 自訂 health，`backends` 列出 embedding 與 decision 模型狀態 |
 | `/healthz` / `/ping`          | GET    | gosdk 提供的運維端點                                |
 | `/v1/models`                  | GET    | 列出 dispatcher 中所有 provider 的 catalog          |
 | `/v1/chat/completions`        | POST   | OpenAI Chat Completions 介面 (代理至各家上游)        |
@@ -41,12 +41,65 @@ Codex 會先列出 `gpt-5`、`gpt-5-mini`、`gpt-5.6-sol`、`gpt-5.6-terra`、`g
 | `/v1/messages/count_tokens`   | POST   | Anthropic 原生 token count 代理 (若 provider 支援)   |
 | `/v1/images/generations`      | POST   | OpenAI `gpt-image-*` / xAI Imagine 圖片生成；JSON pass-through |
 | `/v1/images/edits`            | POST   | OpenAI `gpt-image-*` / `dall-e-*` personal image outfit/hair edit；multipart pass-through |
+| `/v1/decisions`               | POST   | 是非 / 多選一 / 分級判斷並附機率，見下方 Decision     |
+| `/v1/embeddings`              | POST   | 文字 / 圖片 / 圖文混合轉向量，見下方 Embedding        |
+| `/v1/embeddings/upload`       | POST   | multipart 圖片批次轉向量                              |
 | `/v1/realtime?model=...`      | GET    | OpenAI Realtime WebSocket event/audio tunnel          |
 | `/v1/realtime/calls`          | POST   | WebRTC unified-interface SDP/session 建立             |
 | `/v1/realtime/client_secrets` | POST   | 建立瀏覽器/行動端使用的短效 Realtime credential      |
 | `/admin/accounts`             | GET    | 預留 — `notImplemented`                             |
 | `/admin/stats`                | GET    | 預留 — `notImplemented`                             |
 | `/admin/reload`               | POST   | 預留 — `notImplemented`                             |
+
+`向量嵌入 (Embedding):`
+
+| Model                | 執行位置        | 輸入                  | 維度                   | 前置條件                                                       |
+| -------------------- | --------------- | --------------------- | ---------------------- | -------------------------------------------------------------- |
+| `bge-m3`             | 本機 Ollama     | `text`                | 固定 1024              | `ollama serve` 執行中，且已 `ollama pull bge-m3`               |
+| `personvit`          | 本機 sidecar    | `image` (已裁好的單人) | 固定 384               | `embeddings.personvit_command` 指向 surf_eye 的 `reid_embed.py` |
+| `gemini-embedding-2` | Gemini API      | `text` `image` `parts` | 128-3072，預設 3072    | proxy 程序讀得到 `GEMINI_API_KEY`                              |
+
+```bash
+curl http://localhost:8317/v1/embeddings -H "x-api-key: $PROXY_API_KEY" -H 'Content-Type: application/json' \
+  -d '{"model":"gemini-embedding-2","input":[{"type":"text","text":"air reverse"}],"options":{"dimensions":768}}'
+
+curl http://localhost:8317/v1/embeddings/upload -H "x-api-key: $PROXY_API_KEY" \
+  -F model=personvit -F files=@crop_01.jpg -F files=@crop_02.jpg
+```
+
+- `personvit` 在第一個請求才載入：載入期間回 503 `MODEL_NOT_READY` 與 `Retry-After`，之後常駐。
+- `return_sparse` 目前一律回 400 `UNSUPPORTED_OPTION`：Ollama 只提供 dense 向量。
+- 超過 8,192 tokens 的文字回 400，不會靜默截斷。
+- `normalize: false` 回傳模型原始輸出；Ollama 與 PersonViT sidecar 本來就輸出單位向量，結果相同。
+- 圖片接受 JPEG / PNG / WebP，單張上限 20 MB；不套用 EXIF 旋轉。
+- PersonViT 官方權重不要商用。
+
+`決策 (Decision):`
+
+| Model               | 執行位置   | 輸入           | 前置條件                                                          |
+| ------------------- | ---------- | -------------- | ----------------------------------------------------------------- |
+| `laya`              | 本機 laya  | `text`         | laya 執行中；預設 `http://localhost:8503`，以 `LAYA_BASE_URL` 改位址 |
+| `laya-<checkpoint>` | 本機 laya  | `text`         | 指定 `english` / `multilingual` / `fin`；`fin` 不可商用            |
+| `gemini-decision-2` | Gemini API | `text` `image` | proxy 程序讀得到 `GEMINI_API_KEY`                                 |
+
+```bash
+curl http://localhost:8317/v1/decisions -H "x-api-key: $PROXY_API_KEY" -H 'Content-Type: application/json' -d '{
+  "model": "laya",
+  "input": "The blue mug I ordered arrived cracked.",
+  "questions": {
+    "damaged": {"type": "noul", "instructions": "Did the item arrive damaged?"},
+    "queue": {"type": "choice", "instructions": "Which queue?",
+              "criteria": {"billing": "Payment questions", "replacements": "Damaged items", "other": "Anything else"}},
+    "severity": {"type": "score", "instructions": "How severe?", "criteria": ["none", "minor", "total loss"]}
+  }
+}'
+```
+
+- `criteria`：`choice` 是 `{選項: 何時選它}` (2-255 個)，`score` 是由低到高的陣列 (2-10 級)，`noul` 可省略或給 `{"true": "...", "false": "..."}`。
+- `input` 含圖片時用 parts：`[{"type":"text","text":"..."},{"type":"image","data":"<base64>"}]`，圖片也可給 `url`。
+- `confidence` 是所回報答案的機率。兩個模型的門檻要分開量，不能共用同一個數字。
+- `laya` 不會自動改用 Gemini：內容是否能送到雲端由呼叫端決定。
+- `laya` 收到約 8,192 tokens 以上的輸入會改載較慢的模型，首次可能超過一分鐘；長文件改用 `gemini-decision-2`。
 
 `路由規範 (Routing Examples):`
 

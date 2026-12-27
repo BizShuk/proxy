@@ -9,11 +9,13 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"math"
 	"net/http"
 	"os"
 	"time"
 
+	sdklaya "github.com/bizshuk/agentsdk/provider/laya"
 	"github.com/bizshuk/auth/active"
 	authmodel "github.com/bizshuk/auth/model"
 	"github.com/bizshuk/auth/provider"
@@ -22,6 +24,8 @@ import (
 	"github.com/bizshuk/gosdk/v2/router"
 	pxconfig "github.com/bizshuk/proxy/config"
 	"github.com/bizshuk/proxy/model"
+	"github.com/bizshuk/proxy/svc/decision"
+	"github.com/bizshuk/proxy/svc/embedding"
 	"github.com/bizshuk/proxy/svc/transform"
 	"github.com/bizshuk/proxy/svc/upstream"
 	"github.com/gin-gonic/gin"
@@ -99,10 +103,21 @@ func New(cfg *pxconfig.Config) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("new proxy server dispatcher: %w", err)
 	}
+	geminiKey, _ := lookupViperEnv(embedding.GEMINI_API_KEY_ENV)
+	embeddings := embedding.NewGateway(
+		embedding.NewBGEM3(),
+		embedding.NewPersonViT(cfg.Embeddings.PersonViTCommand),
+		embedding.NewGemini(geminiKey),
+	)
+	layaURL, _ := lookupViperEnv(sdklaya.BaseURLEnvVar)
+	decisions, err := decision.NewGateway(decision.Config{LayaBaseURL: layaURL, GeminiAPIKey: geminiKey})
+	if err != nil {
+		return nil, fmt.Errorf("new proxy server decisions: %w", err)
+	}
 	handler, err := NewHandler(HandlerDeps{
 		Router: modelRouter, Registry: registry, Catalog: catalog,
 		Dispatcher:  dispatcher,
-		Credentials: credentials, Client: client, Observer: observer,
+		Credentials: credentials, Client: client, Embeddings: embeddings, Decisions: decisions, Observer: observer,
 		MaxBodyBytes: int64(cfg.BodyLimit) * BYTES_PER_MEBIBYTE,
 	})
 	if err != nil {
@@ -142,7 +157,9 @@ func New(cfg *pxconfig.Config) (*Server, error) {
 // registerRoutes wires the public API surface to the generic pairwise handler.
 func (s *Server) registerRoutes() {
 	s.engine.GET("/health", func(c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{"status": "ok"})
+		backends := s.handler.embeddings.Health(c.Request.Context())
+		maps.Copy(backends, s.handler.decisions.Health(c.Request.Context()))
+		c.JSON(http.StatusOK, gin.H{"status": "ok", "backends": backends})
 	})
 
 	keys := s.cfg.APIKeySet()
@@ -155,6 +172,9 @@ func (s *Server) registerRoutes() {
 		v1.POST("/messages/count_tokens", s.handler.HandleCountTokens())
 		v1.POST("/images/generations", s.handler.HandleImageGenerations())
 		v1.POST("/images/edits", s.handler.HandleImageEdits())
+		v1.POST("/decisions", s.handler.HandleDecisions())
+		v1.POST("/embeddings", s.handler.HandleEmbeddings())
+		v1.POST("/embeddings/upload", s.handler.HandleEmbeddingUpload())
 		if s.realtime != nil {
 			v1.GET("/realtime", s.realtime.HandleWebSocket())
 			v1.POST("/realtime/calls", s.realtime.HandleHandshake(upstream.OPENAI_REALTIME_CALLS_ENDPOINT))
@@ -181,6 +201,7 @@ func notImplemented(name string) gin.HandlerFunc {
 // Run starts the listener and blocks until ctx is cancelled, then performs a
 // graceful shutdown. Mirrors gosdk/server.Run's lifecycle for consistency.
 func (s *Server) Run(ctx context.Context) error {
+	defer s.handler.embeddings.Close()
 	addr := fmt.Sprintf("%s:%d", s.cfg.Server.Host, s.cfg.Server.Port)
 	srv := newHTTPServer(addr, s.engine)
 

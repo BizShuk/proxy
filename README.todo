@@ -3,6 +3,7 @@
 ### Misc / Bugs
 
 - [ ] [P0] [bug] claude /fork can't read the AGENTSDK_PROXY_API_KEY
+- [ ] [P2] [feature] `bge-m3` 支援 `return_sparse`: Ollama 只回 dense, 需改用帶 sparse head 的本機 worker (ONNX 或 FlagEmbedding)
 - [ ] [P2] [feature] 補齊 admin 端點 (`/admin/accounts`, `/admin/stats`, `/admin/reload`): 目前回 501, 可基於既有 `Catalog` 與 `Dispatcher` 落地
 
 ## Architecture

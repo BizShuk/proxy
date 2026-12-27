@@ -19,5 +19,13 @@
   "stats": {
     "enabled": true
   },
+  "embeddings": {
+    "personvit_command": [
+      "~/projects/product/surf_eye/.venv/bin/python",
+      "~/projects/product/surf_eye/svc/sidecars/reid_embed.py",
+      "--model",
+      "personvit-s-msmt17.safetensors"
+    ]
+  },
   "cloaking": {}
 }

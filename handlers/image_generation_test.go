@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"bytes"
-	sdkgrok "github.com/bizshuk/agentsdk/provider/grok"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -10,9 +9,13 @@ import (
 	"testing"
 	"time"
 
+	sdkgrok "github.com/bizshuk/agentsdk/provider/grok"
+
 	authmodel "github.com/bizshuk/auth/model"
 	"github.com/bizshuk/gosdk/v2/file"
 	pxconfig "github.com/bizshuk/proxy/config"
+	"github.com/bizshuk/proxy/svc/decision"
+	"github.com/bizshuk/proxy/svc/embedding"
 	"github.com/bizshuk/proxy/svc/transform"
 	"github.com/bizshuk/proxy/svc/upstream"
 	"github.com/gin-gonic/gin"
@@ -241,7 +244,7 @@ func newImageHandlerForCredential(
 	require.NoError(t, err)
 	handler, err := NewHandler(HandlerDeps{
 		Router: modelRouter, Registry: registry, Catalog: imageCatalog,
-		Credentials: credentials, Client: client,
+		Credentials: credentials, Client: client, Embeddings: embedding.NewGateway(), Decisions: &decision.Gateway{},
 		Observer: &recordingObserver{}, MaxBodyBytes: 1 << 20,
 	})
 	require.NoError(t, err)
