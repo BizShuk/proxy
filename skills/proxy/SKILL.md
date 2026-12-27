@@ -88,7 +88,7 @@ curl -sS "$PROXY_URL/v1/decisions" \
 | 401 `Missing API key` | no key header | add the header |
 | 403 `Invalid API key` | this server uses another key | ask the user for `PROXY_API_KEY` |
 | 400 `unknown_model` | the name matches no provider | use a name from the routing table |
-| 503 `credential_unavailable` | the server has no login for that provider | use another provider, or ask the user to run `auth login --provider <name>`. Google uses an API key: `auth login --provider google` stores `GOOGLE_API_KEY` or `GEMINI_API_KEY`; the variable alone does not enable chat |
+| 503 `credential_unavailable` | the server has no login for that provider | use another provider, or ask the user to run `auth login --provider <name>`. Google uses an API key: set `GEMINI_API_KEY` for the server, or run `auth login --provider google` |
 | 503 `MODEL_NOT_READY` | a local model is loading | wait for `Retry-After`, then retry |
 | 429 `Too many requests` | the proxy's own limit | wait one minute |
 | 429 `upstream_error` | the provider's quota is used up | use another provider |

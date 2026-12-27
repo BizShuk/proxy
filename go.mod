@@ -4,7 +4,7 @@ go 1.26.12
 
 require (
 	github.com/bizshuk/agentsdk v0.0.94
-	github.com/bizshuk/auth v0.0.17
+	github.com/bizshuk/auth v0.0.18
 	github.com/bizshuk/gosdk/v2 v2.0.26
 	github.com/bizshuk/securitysdk v0.0.9
 	github.com/gin-gonic/gin v1.11.0
