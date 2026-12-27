@@ -22,6 +22,7 @@ proxy/
 │   ├── tool.go                   # generate_image + 專案內檔案輸出
 │   └── server.go                 # official Go SDK stdio MCP server
 ├── plugins/proxy-imagegen/       # Codex + Claude Code plugin manifests / imagine skill
+├── skills/proxy/                 # 呼叫 proxy API 的 skill (預設 token xyz)
 ├── .agents/plugins/              # Codex local marketplace
 ├── .claude-plugin/               # Claude Code local marketplace
 ├── handlers/                     # gin engine + 全部 HTTP 表面
